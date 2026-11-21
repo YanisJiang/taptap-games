@@ -1,0 +1,31 @@
+/** 萌宠等级：1～8，8 为终阶 */
+export type PetLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+/** 棋盘格：萌宠 / 障碍 / 空 */
+export type Cell =
+  | { level: PetLevel }
+  | { obstacle: true }
+  | null;
+
+export type Goal =
+  | { type: 'reachLevel'; level: PetLevel; count: number }
+  | { type: 'clearObstacles'; count: number };
+
+export type ReviveMode = 'addMoves' | 'clearCells';
+
+export type LevelDef = {
+  id: number;
+  moves: number;
+  maxRevives: number;
+  reviveMode: ReviveMode;
+  reviveValue: number;
+  board: Cell[][];
+  goals: Goal[];
+};
+
+export type ProgressData = {
+  /** levelId -> 最高星 1|2|3；未通关不在表内或为 0 */
+  stars: Record<string, number>;
+  /** 上次插屏展示时间戳 ms */
+  lastInterstitialAt: number;
+};

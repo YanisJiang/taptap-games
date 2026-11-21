@@ -1,0 +1,10 @@
+{
+    "uuid": "da07abc9-9bb5-4eb9-963d-1c0e019601ee",
+    "creator": {
+        "version": "3.8.8"
+    },
+    "name": "merge-pets",
+    "devDependencies": {
+        "tsx": "^4.19.2"
+    }
+}

@@ -14,3 +14,4 @@
 | 文档 | 说明 |
 |------|------|
 | [合萌宠设计](./superpowers/specs/2026-11-21-merge-pets-design.md) | TapTap Android 短关卡合成；Cocos；激励+关尾插屏 |
+| [合萌宠实现计划](./superpowers/plans/2026-11-21-merge-pets.md) | Task 1～7：工程→Board→关卡→存档广告门面→UI→APK→美术 |

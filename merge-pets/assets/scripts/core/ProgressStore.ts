@@ -1,0 +1,119 @@
+import { GameConfig } from '../config/GameConfig';
+import type { ProgressData } from './Types';
+
+const KEY = 'merge_pets_progress_v1';
+
+function defaultData(): ProgressData {
+  return { stars: {}, lastInterstitialAt: 0 };
+}
+
+export type StorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+function defaultStorage(): StorageLike {
+  return {
+    getItem: (k) => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const g = globalThis as any;
+        const sys = g.cc?.sys;
+        if (sys?.localStorage) return sys.localStorage.getItem(k);
+        if (g.localStorage) return g.localStorage.getItem(k);
+        if (!g.__mergePetsMem) g.__mergePetsMem = {};
+        return g.__mergePetsMem[k] ?? null;
+      } catch {
+        return null;
+      }
+    },
+    setItem: (k, v) => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const g = globalThis as any;
+        const sys = g.cc?.sys;
+        if (sys?.localStorage) {
+          sys.localStorage.setItem(k, v);
+          return;
+        }
+        if (g.localStorage) {
+          g.localStorage.setItem(k, v);
+          return;
+        }
+        if (!g.__mergePetsMem) g.__mergePetsMem = {};
+        g.__mergePetsMem[k] = v;
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+}
+
+let storage: StorageLike = defaultStorage();
+
+/** 测试可注入 */
+export function setProgressStorage(s: StorageLike): void {
+  storage = s;
+}
+
+export function loadProgress(): ProgressData {
+  const raw = storage.getItem(KEY);
+  if (!raw) return defaultData();
+  try {
+    const parsed = JSON.parse(raw) as ProgressData;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.stars !== 'object') {
+      return defaultData();
+    }
+    if (typeof parsed.lastInterstitialAt !== 'number') parsed.lastInterstitialAt = 0;
+    return parsed;
+  } catch {
+    return defaultData();
+  }
+}
+
+function save(data: ProgressData): void {
+  storage.setItem(KEY, JSON.stringify(data));
+}
+
+export function saveWin(levelId: number, stars: number): void {
+  const data = loadProgress();
+  const key = String(levelId);
+  const prev = data.stars[key] ?? 0;
+  data.stars[key] = Math.max(prev, Math.min(3, Math.max(0, stars)));
+  save(data);
+}
+
+export function getStars(levelId: number): 0 | 1 | 2 | 3 {
+  const v = loadProgress().stars[String(levelId)] ?? 0;
+  return Math.min(3, Math.max(0, v)) as 0 | 1 | 2 | 3;
+}
+
+/** 已通关的最大关卡 id；0 表示尚未通关 */
+export function getMaxCleared(): number {
+  const data = loadProgress();
+  let max = 0;
+  for (const k of Object.keys(data.stars)) {
+    const id = Number(k);
+    const s = data.stars[k] ?? 0;
+    if (s > 0 && id > max) max = id;
+  }
+  return max;
+}
+
+/** 可进入的最大关卡：1 或 maxCleared+1 */
+export function getMaxUnlocked(): number {
+  return Math.max(1, getMaxCleared() + 1);
+}
+
+export function canShowInterstitial(levelId: number, nowMs = Date.now()): boolean {
+  if (levelId <= GameConfig.INTERSTITIAL_SKIP_FIRST_LEVELS) return false;
+  const data = loadProgress();
+  const elapsed = (nowMs - (data.lastInterstitialAt || 0)) / 1000;
+  return elapsed >= GameConfig.INTERSTITIAL_COOLDOWN_SEC;
+}
+
+export function markInterstitialShown(nowMs = Date.now()): void {
+  const data = loadProgress();
+  data.lastInterstitialAt = nowMs;
+  save(data);
+}

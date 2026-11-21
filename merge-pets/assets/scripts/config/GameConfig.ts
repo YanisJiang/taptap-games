@@ -1,0 +1,17 @@
+/** 全局可调开关与频控（玩法不直接读 SDK） */
+export const GameConfig = {
+  /** 开发默认关广告，走 FakeAdGate */
+  ADS_ENABLED: false,
+
+  /** 关尾插屏冷却（秒） */
+  INTERSTITIAL_COOLDOWN_SEC: 90,
+
+  /** 前 N 关不播插屏 */
+  INTERSTITIAL_SKIP_FIRST_LEVELS: 3,
+
+  /** Android 包名占位 */
+  ANDROID_PACKAGE: 'com.taptapgames.mergepets',
+
+  BOARD_SIZE: 6 as const,
+  MAX_PET_LEVEL: 8 as const,
+};
