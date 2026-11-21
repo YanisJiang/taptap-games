@@ -161,7 +161,7 @@ export class GameApp extends Component {
       22,
       new Color(255, 200, 120),
     );
-    this.makeLabel('短关好玩；门神与图鉴给回访理由', 0, 165, 20, new Color(200, 220, 255));
+    this.makeLabel('短关好玩；图鉴与每日挑战给回访理由', 0, 165, 20, new Color(200, 220, 255));
     this.makeLabel('不做体力。广告可选，不挡流程', 0, 130, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
     this.makeButton('图鉴', 0, -50, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
@@ -302,7 +302,7 @@ export class GameApp extends Component {
         boss = id % 5 === 0;
       }
       const starTxt = locked ? '' : '*'.repeat(stars);
-      const title = locked ? `${id}` : boss ? `门${id}${starTxt}` : `${id} ${starTxt}`;
+      const title = locked ? `${id}` : `${id} ${starTxt}`.trim();
       this.makeButton(
         title,
         x,
@@ -458,8 +458,7 @@ export class GameApp extends Component {
       return;
     }
     this.introLock = true;
-    const bossTag = this.level?.boss ? '门神 ' : '';
-    const label = this.makeLabel(`${bossTag}目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
+    const label = this.makeLabel(`目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
     const n = label.node;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
@@ -795,15 +794,8 @@ export class GameApp extends Component {
   private showSettle() {
     this.screen = 'settle';
     const levelId = this.level!.id;
-    const isBoss = !!this.level?.boss;
     this.clearRoot();
-    const title = this.makeLabel(
-      isBoss ? '门神通过!' : '进化成功!',
-      0,
-      320,
-      48,
-      new Color(255, 220, 80),
-    );
+    const title = this.makeLabel('进化成功!', 0, 320, 48, new Color(255, 220, 80));
     title.node.setScale(0.4, 0.4, 1);
     Tween.stopAllByTarget(title.node);
     tween(title.node)
