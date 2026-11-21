@@ -1,12 +1,25 @@
 import { AudioClip, AudioSource, Node, resources } from 'cc';
 import { GameConfig } from '../config/GameConfig';
 
-export type SfxKey = 'click' | 'switch' | 'merge' | 'spawn' | 'win' | 'fail';
+export type SfxKey =
+  | 'click'
+  | 'switch'
+  | 'merge'
+  | 'mergeBig'
+  | 'combo'
+  | 'star'
+  | 'spawn'
+  | 'win'
+  | 'fail';
 
 const PATHS: Record<SfxKey, string> = {
   click: 'audio/ui/click1',
   switch: 'audio/ui/switch1',
   merge: 'audio/sfx/merge',
+  /** 高阶/高连击：复用已有未接线 UI 音 */
+  mergeBig: 'audio/ui/switch3',
+  combo: 'audio/ui/rollover1',
+  star: 'audio/ui/click2',
   spawn: 'audio/sfx/spawn',
   win: 'audio/sfx/win',
   fail: 'audio/sfx/fail',

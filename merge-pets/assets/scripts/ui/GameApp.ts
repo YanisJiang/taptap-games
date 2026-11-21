@@ -49,6 +49,7 @@ import {
 } from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
+import { FeedbackJuice } from './FeedbackJuice';
 import { drawCellBase, drawCellPet } from './PetDraw';
 
 const { ccclass } = _decorator;
@@ -132,6 +133,7 @@ export class GameApp extends Component {
     w.isAlignTop = w.isAlignBottom = w.isAlignLeft = w.isAlignRight = true;
     w.top = w.bottom = w.left = w.right = 0;
     canvas.addChild(this.root);
+    FeedbackJuice.attach(this.root);
   }
 
   private clearRoot() {
@@ -150,6 +152,7 @@ export class GameApp extends Component {
     this.boardLayer = null;
     this.dragBusy = false;
     this.introLock = false;
+    FeedbackJuice.attach(this.root);
   }
 
   private loadLevelsThen(done: () => void) {
@@ -849,57 +852,34 @@ export class GameApp extends Component {
     this.paintBoard();
     if (!result.ok) return;
     if (result.kind === 'merge') {
-      AudioBus.play('merge');
-      this.playMergeJuice(target.r, target.c);
-      if (this.board.getCombo() >= 2) this.flashCombo();
+      const combo = this.board.getCombo();
+      const gain = this.board.lastScoreGain;
+      const big = result.newLevel >= 5 || combo >= 4;
+      AudioBus.play(big ? 'mergeBig' : 'merge', combo >= 2 ? 1 : 0.9);
+      if (combo >= 2) AudioBus.play('combo', 0.85);
+      const pathNodes =
+        result.path?.map((p) => this.cellNodes[p.r]?.[p.c]).filter((n): n is CellView => !!n) ??
+        [];
+      FeedbackJuice.onMerge({
+        cellNode: this.cellNodes[target.r][target.c],
+        scoreGain: gain,
+        combo,
+        newLevel: result.newLevel,
+        pathNodes,
+        boardLayer: this.boardLayer,
+      });
+      if (combo >= 2) FeedbackJuice.onCombo(combo);
       if (unlockAlbumPet(result.newLevel)) {
         this.toast(`图鉴新收录 Lv${result.newLevel}`, new Color(160, 255, 200));
       }
     }
     if (this.board.lastSpawn) {
       AudioBus.play('spawn', 0.7);
-      this.playSpawnJuice(this.board.lastSpawn.r, this.board.lastSpawn.c);
+      const sn = this.cellNodes[this.board.lastSpawn.r]?.[this.board.lastSpawn.c];
+      if (sn) FeedbackJuice.onSpawn(sn);
     }
     this.refreshHud();
     this.checkEnd();
-  }
-
-  private flashCombo() {
-    if (!this.scoreLabel?.node?.isValid) return;
-    const n = this.scoreLabel.node;
-    Tween.stopAllByTarget(n);
-    n.setScale(1, 1, 1);
-    tween(n)
-      .to(0.08, { scale: new Vec3(1.12, 1.12, 1) }, { easing: 'backOut' })
-      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
-      .start();
-  }
-
-  private playMergeJuice(r: number, c: number) {
-    const n = this.cellNodes[r]?.[c];
-    if (!n?.isValid) return;
-    Tween.stopAllByTarget(n);
-    n.setScale(1, 1, 1);
-    tween(n)
-      .to(0.1, { scale: new Vec3(1.26, 1.26, 1) }, { easing: 'backOut' })
-      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
-      .start();
-  }
-
-  private playSpawnJuice(r: number, c: number) {
-    const n = this.cellNodes[r]?.[c];
-    if (!n?.isValid) return;
-    Tween.stopAllByTarget(n);
-    const op = n.getComponent(UIOpacity);
-    if (op) op.opacity = 0;
-    n.setScale(0.2, 0.2, 1);
-    tween(n)
-      .to(0.14, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
-      .to(0.06, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
-      .start();
-    if (op) {
-      tween(op).to(0.12, { opacity: 255 }, { easing: 'sineOut' }).start();
-    }
   }
 
   private hitCellAtUI(uiPos: { x: number; y: number }): { r: number; c: number } | null {
@@ -993,16 +973,11 @@ export class GameApp extends Component {
   private showSettle() {
     this.screen = 'settle';
     const levelId = this.level!.id;
+    const settleScore = this.board?.getScore() ?? 0;
     this.clearRoot();
     const title = this.makeLabel('进化成功!', 0, 320, 48, new Color(255, 220, 80));
-    title.node.setScale(0.4, 0.4, 1);
-    Tween.stopAllByTarget(title.node);
-    tween(title.node)
-      .to(0.16, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
-      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
-      .start();
-    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
-    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 140, 24, new Color(255, 230, 140));
+    const starsLabel = this.makeLabel('', 0, 210, 40, new Color(255, 200, 0));
+    const scoreLabel = this.makeLabel('本关得分 0', 0, 140, 24, new Color(255, 230, 140));
     const parts: string[] = [];
     if (this.lastWinCandy > 0) parts.push(`关卡+${this.lastWinCandy}`);
     if (this.lastDailyClearGain > 0) parts.push(`每日+${this.lastDailyClearGain}`);
@@ -1010,7 +985,16 @@ export class GameApp extends Component {
       parts.length > 0
         ? `${parts.join(' ')}（总${getCandy()}） 连胜${getWinStreak()}`
         : `无新关卡糖 总${getCandy()} 连胜${getWinStreak()}`;
-    this.makeLabel(candyLine, 0, 100, 20, new Color(255, 200, 120));
+    const candyLabel = this.makeLabel(candyLine, 0, 100, 20, new Color(255, 200, 120));
+    FeedbackJuice.onWinSettle({
+      stars: this.lastStars,
+      titleNode: title.node,
+      starsLabel,
+      scoreLabel,
+      candyLabel,
+      score: settleScore,
+      candyText: candyLine,
+    });
 
     let btnY = 20;
     if (this.lastWinCandy > 0) {
@@ -1076,7 +1060,8 @@ export class GameApp extends Component {
     const level = this.level!;
     const board = this.board!;
     this.clearRoot();
-    this.makeLabel('失败', 0, 160, 48, new Color(255, 100, 100));
+    const failTitle = this.makeLabel('失败', 0, 160, 48, new Color(255, 100, 100));
+    FeedbackJuice.onFail(failTitle.node);
     this.makeLabel('步数紧或盘面堵死时可看广告', 0, 100, 22, new Color(255, 200, 160));
     const left = level.maxRevives - board.getReviveUsed();
     if (left > 0) {
