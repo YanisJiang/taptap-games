@@ -50,6 +50,8 @@ export class GameApp extends Component {
   private dragFrom: { r: number; c: number } | null = null;
   private dragGhost: Node | null = null;
   private dragBusy = false;
+  /** 开局目标 intro 期间禁止拖棋 */
+  private introLock = false;
   private ghostTarget = new Vec3();
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
@@ -104,6 +106,7 @@ export class GameApp extends Component {
     this.dragFrom = null;
     this.boardLayer = null;
     this.dragBusy = false;
+    this.introLock = false;
   }
 
   private loadLevelsThen(done: () => void) {
@@ -182,19 +185,53 @@ export class GameApp extends Component {
     this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
     this.buildBoardUi();
     this.refreshHud();
+    this.showGoalIntro();
     this.checkEnd();
   }
 
-  private refreshHud() {
-    if (!this.board || !this.level || !this.hudLabel) return;
-    const g = this.level.goals
+  private formatGoals(): string {
+    if (!this.level) return '';
+    return this.level.goals
       .map((goal) => {
         if (goal.type === 'reachLevel') return `合成Lv${goal.level}x${goal.count}`;
         if (goal.type === 'score') return `得分${goal.count}`;
         return `清障x${goal.count}`;
       })
       .join(' ');
-    this.hudLabel.string = `第${this.level.id}关  步数${this.board.getMovesLeft()}  ${g}`;
+  }
+
+  private showGoalIntro() {
+    const goals = this.formatGoals();
+    if (!goals) {
+      this.introLock = false;
+      return;
+    }
+    this.introLock = true;
+    const label = this.makeLabel(`目标 ${goals}`, 0, 0, 40, new Color(255, 240, 160));
+    const n = label.node;
+    let op = n.getComponent(UIOpacity);
+    if (!op) op = n.addComponent(UIOpacity);
+    op.opacity = 255;
+    n.setScale(0.8, 0.8, 1);
+    Tween.stopAllByTarget(n);
+    Tween.stopAllByTarget(op);
+    tween(n)
+      .to(0.12, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'backOut' })
+      .to(0.55, { position: new Vec3(0, 180, 0) }, { easing: 'sineOut' })
+      .call(() => {
+        if (n.isValid) n.destroy();
+        this.introLock = false;
+      })
+      .start();
+    tween(op)
+      .delay(0.22)
+      .to(0.4, { opacity: 0 }, { easing: 'sineIn' })
+      .start();
+  }
+
+  private refreshHud() {
+    if (!this.board || !this.level || !this.hudLabel) return;
+    this.hudLabel.string = `第${this.level.id}关  步数${this.board.getMovesLeft()}  ${this.formatGoals()}`;
     if (this.scoreLabel) {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
@@ -276,7 +313,7 @@ export class GameApp extends Component {
   }
 
   private onBoardTouchStart(e: EventTouch) {
-    if (this.dragBusy || this.dragFrom || !this.board) return;
+    if (this.introLock || this.dragBusy || this.dragFrom || !this.board) return;
     const hit = this.hitCellAtUI(e.getUILocation());
     if (!hit) return;
     const cell = this.board.getCell(hit.r, hit.c);
