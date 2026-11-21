@@ -294,9 +294,132 @@ const levels = [
     reviveValue: 8,
     boss: true,
   }),
+
+  // —— 26～30 深盘：稳 Lv6 / 冲分 / 逼近 Lv7 ——
+  L(26, [[1, 1, 3], [1, 2, 3], [4, 3, 2], [4, 4, 1]], {
+    moves: 34,
+    goals: [{ type: 'reachLevel', level: 6, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+  }),
+  L(27, [[2, 2, 2], [2, 3, 2], [3, 2, 1]], {
+    moves: 28,
+    goals: [{ type: 'score', count: 560 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.2,
+    maxRevives: 1,
+  }),
+  L(28, [[0, 1, 3], [0, 4, 3], [5, 2, 2], [5, 3, 1]], {
+    moves: 36,
+    goals: [{ type: 'reachLevel', level: 6, count: 2 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+  }),
+  L(29, [[2, 1, 4], [2, 4, 3], [4, 2, 2], [4, 3, 1]], {
+    moves: 38,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(30, [[1, 2, 4], [1, 3, 4], [4, 1, 2], [4, 4, 2]], {
+    moves: 36,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.24,
+    maxRevives: 1,
+    reviveValue: 8,
+    boss: true,
+  }),
+
+  // —— 31～35 高压变奏 ——
+  L(31, [[0, 0, 2], [0, 1, 2], [5, 4, 3], [5, 5, 1]], {
+    moves: 32,
+    goals: [{ type: 'reachLevel', level: 6, count: 1 }],
+    spawnPerPlay: 2,
+    spawnLv2Chance: 0.18,
+    maxRevives: 1,
+  }),
+  L(32, [[2, 2, 1], [2, 3, 1], [3, 3, 3]], {
+    moves: 30,
+    goals: [{ type: 'score', count: 640 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+  }),
+  L(33, [[1, 0, 3], [1, 5, 3], [4, 0, 2], [4, 5, 2]], {
+    moves: 40,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.2,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(34, [[2, 1, 4], [3, 4, 4], [0, 3, 2], [5, 2, 1]], {
+    moves: 38,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.24,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(35, [[2, 2, 5], [2, 3, 3], [4, 2, 2], [4, 4, 1]], {
+    moves: 36,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.26,
+    maxRevives: 1,
+    reviveValue: 8,
+    boss: true,
+  }),
+
+  // —— 36～40 终盘精调：双 Lv7 / 冲分 / 窥探 Lv8 ——
+  L(36, [[1, 1, 4], [1, 2, 3], [4, 3, 3], [4, 4, 2]], {
+    moves: 40,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(37, [[2, 2, 2], [2, 3, 2], [3, 2, 2]], {
+    moves: 32,
+    goals: [{ type: 'score', count: 720 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.24,
+    maxRevives: 1,
+  }),
+  L(38, [[0, 2, 4], [0, 3, 4], [5, 1, 3], [5, 4, 2]], {
+    moves: 42,
+    goals: [{ type: 'reachLevel', level: 7, count: 2 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.22,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(39, [[1, 2, 5], [1, 3, 3], [4, 2, 3], [4, 3, 2]], {
+    moves: 44,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.24,
+    maxRevives: 1,
+    reviveValue: 8,
+  }),
+  L(40, [[2, 1, 5], [2, 2, 5], [4, 3, 3], [0, 5, 2]], {
+    moves: 40,
+    goals: [{ type: 'reachLevel', level: 8, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.2,
+    maxRevives: 1,
+    reviveValue: 10,
+    boss: true,
+  }),
 ];
 
-if (levels.length !== 25) throw new Error(`expected 25 got ${levels.length}`);
+if (levels.length !== 40) throw new Error(`expected 40 got ${levels.length}`);
 
 const payload = { levels: levels.map((l) => ({ ...l, board: cloneBoard(l.board) })) };
 fs.mkdirSync(path.dirname(out), { recursive: true });

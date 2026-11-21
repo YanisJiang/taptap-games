@@ -1,3 +1,4 @@
+import { buildCampaignLevel } from './CampaignLevel';
 import type { LevelDef } from './Types';
 
 let cache: LevelDef[] | null = null;
@@ -11,15 +12,25 @@ export function getLevels(): LevelDef[] {
   return cache;
 }
 
+/** 精调静态关数量（程序关从 curated+1 起） */
+export function getCuratedCount(): number {
+  return getLevels().length;
+}
+
 export function getLevel(id: number): LevelDef {
-  const lvl = getLevels().find((l) => l.id === id);
-  if (!lvl) throw new Error(`Level ${id} not found`);
-  return lvl;
+  if (!Number.isInteger(id) || id < 1) throw new Error(`Level ${id} not found`);
+  const curated = getLevels();
+  if (id <= curated.length) {
+    const lvl = curated.find((l) => l.id === id);
+    if (!lvl) throw new Error(`Level ${id} not found`);
+    return lvl;
+  }
+  return buildCampaignLevel(id);
 }
 
 export function validateLevels(levels: LevelDef[]): string[] {
   const errors: string[] = [];
-  if (levels.length !== 25) errors.push(`expected 25 levels, got ${levels.length}`);
+  if (levels.length < 25) errors.push(`expected at least 25 curated levels, got ${levels.length}`);
   for (let i = 0; i < levels.length; i++) {
     const l = levels[i];
     if (l.id !== i + 1) errors.push(`level index ${i} id=${l.id}`);

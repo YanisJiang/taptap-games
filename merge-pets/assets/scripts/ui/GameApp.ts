@@ -19,7 +19,7 @@ import {
 import { Board } from '../core/Board';
 import { createAdGate, IAdGate } from '../core/AdGate';
 import { buildDailyLevel, describeDaily } from '../core/DailyLevel';
-import { getLevel, setLevels, validateLevels } from '../core/LevelLoader';
+import { getCuratedCount, getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { calcStars } from '../core/StarCalc';
 import {
   addCandy,
@@ -76,6 +76,8 @@ export class GameApp extends Component {
   private introLock = false;
   private ghostTarget = new Vec3();
   private screen: Screen = 'menu';
+  /** 选关分页（每页 25）；进入选关时对齐到当前解锁关 */
+  private selectPage = 0;
   private lastStars: 1 | 2 | 3 = 1;
   private lastWinCandy = 0;
   private settleBoosted = false;
@@ -179,7 +181,7 @@ export class GameApp extends Component {
       new Color(200, 220, 255),
     );
     this.makeLabel(meta.blurb, 0, 150, 18, new Color(255, 190, 140));
-    this.makeButton('开始', 0, 50, () => this.showSelect(), new Color(50, 140, 220), 240, 64);
+    this.makeButton('开始', 0, 50, () => this.openSelect(), new Color(50, 140, 220), 240, 64);
     this.makeButton(
       daily.cleared ? '再打今日挑战' : '每日挑战',
       0,
@@ -313,23 +315,68 @@ export class GameApp extends Component {
     this.showAlbum();
   }
 
+  /** 从菜单/结算进入：页码对齐到当前解锁关 */
+  private openSelect() {
+    const pageSize = 25;
+    const unlocked = getMaxUnlocked();
+    this.selectPage = Math.floor((Math.max(1, unlocked) - 1) / pageSize);
+    this.showSelect();
+  }
+
   private showSelect() {
     this.screen = 'select';
     this.clearRoot();
+    const pageSize = 25;
+    const unlocked = getMaxUnlocked();
+    const maxPage = Math.max(0, Math.floor((Math.max(unlocked, getCuratedCount()) - 1) / pageSize));
+    this.selectPage = Math.max(0, Math.min(this.selectPage, maxPage));
+    const page = this.selectPage;
+
     this.makeLabel('选关', 0, 560, 40, Color.WHITE);
     this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 510, 22, new Color(255, 200, 120));
-    this.makeButton('返回', 0, 450, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
-    const unlocked = getMaxUnlocked();
+    this.makeLabel(`第 ${page + 1}/${maxPage + 1} 页`, 0, 470, 20, new Color(180, 190, 210));
+    this.makeButton('返回', -200, 420, () => this.showMenu(), new Color(80, 90, 110), 160, 52);
+    this.makeButton(
+      '上一页',
+      0,
+      420,
+      () => {
+        if (this.selectPage > 0) {
+          this.selectPage -= 1;
+          this.showSelect();
+        }
+      },
+      this.selectPage > 0 ? new Color(70, 100, 140) : new Color(55, 58, 68),
+      160,
+      52,
+    );
+    this.makeButton(
+      '下一页',
+      200,
+      420,
+      () => {
+        if (this.selectPage < maxPage) {
+          this.selectPage += 1;
+          this.showSelect();
+        }
+      },
+      this.selectPage < maxPage ? new Color(70, 100, 140) : new Color(55, 58, 68),
+      160,
+      52,
+    );
+
     const cellW = 112;
     const cellH = 72;
     const gapX = 8;
     const gapY = 10;
     const cols = 5;
     const startX = -((cols - 1) * (cellW + gapX)) / 2;
-    const startY = 360;
-    for (let id = 1; id <= 25; id++) {
-      const col = (id - 1) % cols;
-      const row = Math.floor((id - 1) / cols);
+    const startY = 340;
+    const startId = page * pageSize + 1;
+    for (let i = 0; i < pageSize; i++) {
+      const id = startId + i;
+      const col = i % cols;
+      const row = Math.floor(i / cols);
       const x = startX + col * (cellW + gapX);
       const y = startY - row * (cellH + gapY);
       const locked = id > unlocked;
@@ -902,13 +949,13 @@ export class GameApp extends Component {
         await this.adGate.showInterstitial(levelId);
         this.dailyMode = false;
         const next = levelId + 1;
-        if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
-        else this.showSelect();
+        if (next <= getMaxUnlocked()) this.startBattle(next);
+        else this.openSelect();
       });
       this.makeButton('选关', 0, -250, async () => {
         await this.adGate.showInterstitial(levelId);
         this.dailyMode = false;
-        this.showSelect();
+        this.openSelect();
       });
     }
   }
@@ -941,7 +988,7 @@ export class GameApp extends Component {
     }
     this.makeButton('回选关', 0, -50, () => {
       breakWinStreak();
-      this.showSelect();
+      this.openSelect();
     });
   }
 

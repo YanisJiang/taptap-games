@@ -138,9 +138,10 @@ export function breakWinStreak(): void {
 /** 首次通关满额（含连胜加成） */
 export function calcFirstClearCandy(levelId: number, stars: number, streakAfter = 0): number {
   const s = Math.min(3, Math.max(1, stars));
+  const cappedId = Math.min(Math.max(1, levelId), GameConfig.CANDY_LEVEL_CAP);
   const base =
     GameConfig.CANDY_BASE +
-    levelId * GameConfig.CANDY_PER_LEVEL +
+    cappedId * GameConfig.CANDY_PER_LEVEL +
     s * GameConfig.CANDY_PER_STAR;
   const streakLayers = Math.min(
     GameConfig.CANDY_STREAK_CAP,

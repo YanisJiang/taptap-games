@@ -27,6 +27,8 @@ export const GameConfig = {
   /** 过关糖果：收紧，推进会花光 */
   CANDY_BASE: 8,
   CANDY_PER_LEVEL: 1,
+  /** 发糖按 min(levelId, CAP)，程序关不随关号暴涨 */
+  CANDY_LEVEL_CAP: 40,
   CANDY_PER_STAR: 3,
   /** 连胜每层额外糖果（仅首次通关叠；封顶层数） */
   CANDY_STREAK_BONUS: 5,
