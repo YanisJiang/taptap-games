@@ -18,6 +18,7 @@ import {
 } from 'cc';
 import { Board } from '../core/Board';
 import { createAdGate, IAdGate } from '../core/AdGate';
+import { buildDailyLevel, describeDaily } from '../core/DailyLevel';
 import { getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { calcStars } from '../core/StarCalc';
 import {
@@ -161,6 +162,7 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     const daily = ensureDailyChallenge();
+    const meta = describeDaily(daily.date);
     this.makeLabel('合萌宠', 0, 300, 56, Color.WHITE);
     this.makeLabel(
       `糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}  ·  图鉴 ${countAlbumUnlocked()}/8`,
@@ -170,15 +172,13 @@ export class GameApp extends Component {
       new Color(255, 200, 120),
     );
     this.makeLabel(
-      daily.cleared
-        ? `今日挑战已通（关${daily.levelId}）`
-        : `今日挑战：关${daily.levelId}${daily.adClaimed ? '' : ' · 可领奖'}`,
+      daily.cleared ? `${meta.title} · 已通` : `${meta.title}`,
       0,
       185,
-      20,
+      22,
       new Color(200, 220, 255),
     );
-    this.makeLabel('糖紧缺；图鉴靠合成；每天回来打挑战', 0, 145, 18, new Color(255, 190, 140));
+    this.makeLabel(meta.blurb, 0, 150, 18, new Color(255, 190, 140));
     this.makeButton('开始', 0, 50, () => this.showSelect(), new Color(50, 140, 220), 240, 64);
     this.makeButton(
       daily.cleared ? '再打今日挑战' : '每日挑战',
@@ -195,7 +195,15 @@ export class GameApp extends Component {
   private startDailyChallenge() {
     const daily = ensureDailyChallenge();
     this.dailyMode = true;
-    this.startBattle(daily.levelId);
+    this.level = buildDailyLevel(daily.date);
+    this.board = new Board(this.level);
+    this.screen = 'battle';
+    this.clearRoot();
+    this.mountBattleChrome();
+    this.buildBoardUi();
+    this.refreshHud();
+    this.showGoalIntro();
+    this.checkEnd();
   }
 
   private showAlbum() {
@@ -507,7 +515,10 @@ export class GameApp extends Component {
 
   private refreshHud() {
     if (!this.board || !this.level || !this.hudLabel) return;
-    this.hudLabel.string = `第${this.level.id}关  步${this.board.getMovesLeft()}  ${this.formatGoals()}`;
+    const head = this.dailyMode
+      ? describeDaily(ensureDailyChallenge().date).title
+      : `第${this.level.id}关`;
+    this.hudLabel.string = `${head}  步${this.board.getMovesLeft()}  ${this.formatGoals()}`;
     if (this.scoreLabel) {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
@@ -805,12 +816,15 @@ export class GameApp extends Component {
     if (!this.board || !this.level) return;
     if (this.board.isWon()) {
       this.lastStars = calcStars(this.board.getMovesLeft(), this.board.getMovesTotal());
-      this.lastWinCandy = saveWin(this.level.id, this.lastStars);
       this.settleBoosted = false;
       this.lastDailyClearGain = 0;
       if (this.dailyMode) {
+        // 每日关不进主线星级/首通糖
+        this.lastWinCandy = 0;
         const d = claimDailyClearReward();
         if (d.ok) this.lastDailyClearGain = d.gain;
+      } else {
+        this.lastWinCandy = saveWin(this.level.id, this.lastStars);
       }
       this.showSettle();
       return;
@@ -877,18 +891,26 @@ export class GameApp extends Component {
       btnY -= 90;
     }
 
-    this.makeButton('下一关', 0, -140, async () => {
-      await this.adGate.showInterstitial(levelId);
-      this.dailyMode = false;
-      const next = levelId + 1;
-      if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
-      else this.showSelect();
-    });
-    this.makeButton('选关', 0, -250, async () => {
-      await this.adGate.showInterstitial(levelId);
-      this.dailyMode = false;
-      this.showSelect();
-    });
+    if (this.dailyMode) {
+      this.makeButton('回主界面', 0, -140, async () => {
+        await this.adGate.showInterstitial(Math.max(1, getMaxUnlocked()));
+        this.dailyMode = false;
+        this.showMenu();
+      });
+    } else {
+      this.makeButton('下一关', 0, -140, async () => {
+        await this.adGate.showInterstitial(levelId);
+        this.dailyMode = false;
+        const next = levelId + 1;
+        if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
+        else this.showSelect();
+      });
+      this.makeButton('选关', 0, -250, async () => {
+        await this.adGate.showInterstitial(levelId);
+        this.dailyMode = false;
+        this.showSelect();
+      });
+    }
   }
 
   private showFail() {

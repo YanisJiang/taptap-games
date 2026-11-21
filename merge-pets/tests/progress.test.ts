@@ -134,22 +134,21 @@ describe('ProgressStore', () => {
   });
 
   it('daily challenge grants once then ad bonus', () => {
-    saveWin(5, 1);
     const fixed = new Date(2026, 10, 21);
     const info = ensureDailyChallenge(fixed);
     assert.equal(info.date, todayKey(fixed));
-    assert.ok(info.levelId >= 1);
+    assert.ok(info.dayCode >= 100);
     assert.equal(info.cleared, false);
     const again = ensureDailyChallenge(fixed);
-    assert.equal(again.levelId, info.levelId);
-    const clear = claimDailyClearReward();
+    assert.equal(again.dayCode, info.dayCode);
+    const clear = claimDailyClearReward(fixed);
     assert.equal(clear.ok, true);
     assert.equal(clear.gain, GameConfig.DAILY_CLEAR_CANDY);
-    assert.equal(claimDailyClearReward().ok, false);
-    const ad = claimDailyAdReward();
+    assert.equal(claimDailyClearReward(fixed).ok, false);
+    const ad = claimDailyAdReward(fixed);
     assert.equal(ad.ok, true);
     assert.equal(ad.gain, GameConfig.DAILY_AD_CANDY);
-    assert.equal(claimDailyAdReward().ok, false);
+    assert.equal(claimDailyAdReward(fixed).ok, false);
   });
 
   it('skips interstitial for early levels and cooldown', () => {

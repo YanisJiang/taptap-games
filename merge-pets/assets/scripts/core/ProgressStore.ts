@@ -312,36 +312,31 @@ export function isAlbumCompleteClaimed(): boolean {
 
 export type DailyChallengeInfo = {
   date: string;
-  levelId: number;
+  /** 展示用编号（非主线关 id） */
+  dayCode: number;
   cleared: boolean;
   adClaimed: boolean;
 };
 
-/** 按日期生成/刷新每日挑战（从已通关池抽，否则用 1） */
+/** 按日期刷新每日挑战状态（关卡内容由 DailyLevel 按日期生成） */
 export function ensureDailyChallenge(now = new Date()): DailyChallengeInfo {
   const data = loadProgress();
   const date = todayKey(now);
-  if (data.dailyDate === date && data.dailyLevelId >= 1) {
+  const dayCode = (hashStr(date) % 900) + 100;
+  if (data.dailyDate === date) {
     return {
       date,
-      levelId: data.dailyLevelId,
+      dayCode,
       cleared: !!data.dailyCleared,
       adClaimed: !!data.dailyAdClaimed,
     };
   }
-  const clearedIds: number[] = [];
-  for (const k of Object.keys(data.stars)) {
-    const id = Number(k);
-    if ((data.stars[k] ?? 0) > 0 && id >= 1) clearedIds.push(id);
-  }
-  const pool = clearedIds.length ? clearedIds.sort((a, b) => a - b) : [1];
-  const levelId = pool[hashStr(date) % pool.length]!;
   data.dailyDate = date;
-  data.dailyLevelId = levelId;
+  data.dailyLevelId = dayCode;
   data.dailyCleared = false;
   data.dailyAdClaimed = false;
   save(data);
-  return { date, levelId, cleared: false, adClaimed: false };
+  return { date, dayCode, cleared: false, adClaimed: false };
 }
 
 export function getDailyChallenge(): DailyChallengeInfo {
@@ -349,8 +344,12 @@ export function getDailyChallenge(): DailyChallengeInfo {
 }
 
 /** 每日挑战首次通关领奖 */
-export function claimDailyClearReward(): { ok: boolean; gain: number; reason?: string } {
-  const info = ensureDailyChallenge();
+export function claimDailyClearReward(now = new Date()): {
+  ok: boolean;
+  gain: number;
+  reason?: string;
+} {
+  const info = ensureDailyChallenge(now);
   if (info.cleared) return { ok: false, gain: 0, reason: 'done' };
   const data = loadProgress();
   data.dailyCleared = true;
@@ -361,8 +360,12 @@ export function claimDailyClearReward(): { ok: boolean; gain: number; reason?: s
 }
 
 /** 每日挑战广告再领（须已通关） */
-export function claimDailyAdReward(): { ok: boolean; gain: number; reason?: string } {
-  const info = ensureDailyChallenge();
+export function claimDailyAdReward(now = new Date()): {
+  ok: boolean;
+  gain: number;
+  reason?: string;
+} {
+  const info = ensureDailyChallenge(now);
   if (!info.cleared) return { ok: false, gain: 0, reason: 'need_clear' };
   if (info.adClaimed) return { ok: false, gain: 0, reason: 'done' };
   const data = loadProgress();
