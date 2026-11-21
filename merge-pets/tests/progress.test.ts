@@ -24,6 +24,7 @@ import {
   claimDailyAdReward,
   todayKey,
   getMaxUnlocked,
+  debugUnlockThrough,
   canShowInterstitial,
   markInterstitialShown,
 } from '../assets/scripts/core/ProgressStore.ts';
@@ -149,6 +150,18 @@ describe('ProgressStore', () => {
     assert.equal(ad.ok, true);
     assert.equal(ad.gain, GameConfig.DAILY_AD_CANDY);
     assert.equal(claimDailyAdReward(fixed).ok, false);
+  });
+
+  it('debugUnlockThrough marks stars and unlocks next', () => {
+    assert.equal(getMaxUnlocked(), 1);
+    assert.equal(debugUnlockThrough(40), 41);
+    assert.equal(getStars(1), 1);
+    assert.equal(getStars(40), 1);
+    assert.equal(getStars(41), 0);
+    saveWin(10, 3);
+    assert.equal(getStars(10), 3);
+    assert.equal(debugUnlockThrough(40), 41);
+    assert.equal(getStars(10), 3);
   });
 
   it('skips interstitial for early levels and cooldown', () => {

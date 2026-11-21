@@ -31,6 +31,7 @@ import {
   ensureDailyChallenge,
   getCandy,
   getDailyChallenge,
+  debugUnlockThrough,
   getMaxUnlocked,
   getStars,
   getWinStreak,
@@ -192,6 +193,22 @@ export class GameApp extends Component {
       64,
     );
     this.makeButton('图鉴', 0, -110, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
+    if (GameConfig.DEV_CHEATS) {
+      const through = GameConfig.DEV_UNLOCK_THROUGH;
+      this.makeButton(
+        `调试·解锁到${through}`,
+        0,
+        -190,
+        () => {
+          const unlocked = debugUnlockThrough(through);
+          this.toast(`已解锁到第 ${unlocked} 关`, new Color(120, 255, 160));
+          this.showMenu();
+        },
+        new Color(90, 70, 50),
+        280,
+        56,
+      );
+    }
   }
 
   private startDailyChallenge() {

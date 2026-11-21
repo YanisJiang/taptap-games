@@ -228,6 +228,21 @@ export function getMaxUnlocked(): number {
   return Math.max(1, getMaxCleared() + 1);
 }
 
+/**
+ * 调试：把 1～through 标为至少 1 星（已有更高星保留），从而可进 through+1。
+ * 不发糖、不改连胜。
+ */
+export function debugUnlockThrough(through: number): number {
+  const n = Math.max(0, Math.floor(through));
+  const data = loadProgress();
+  for (let i = 1; i <= n; i++) {
+    const key = String(i);
+    data.stars[key] = Math.max(data.stars[key] ?? 0, 1);
+  }
+  save(data);
+  return getMaxUnlocked();
+}
+
 export function canShowInterstitial(levelId: number, nowMs = Date.now()): boolean {
   if (levelId <= GameConfig.INTERSTITIAL_SKIP_FIRST_LEVELS) return false;
   const data = loadProgress();

@@ -3,6 +3,12 @@ export const GameConfig = {
   /** 开发默认关广告，走 FakeAdGate */
   ADS_ENABLED: false,
 
+  /** 主界面显示调试解锁（正式包请改 false） */
+  DEV_CHEATS: true,
+
+  /** 调试一键解锁到该关（含），下一关可进 = 该值+1 */
+  DEV_UNLOCK_THROUGH: 100,
+
   /** 关尾插屏冷却（秒） */
   INTERSTITIAL_COOLDOWN_SEC: 90,
 
