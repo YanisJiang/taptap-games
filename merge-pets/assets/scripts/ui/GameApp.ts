@@ -9,9 +9,9 @@ import {
   resources,
   UITransform,
   Vec3,
-  view,
   Widget,
   director,
+  UIOpacity,
 } from 'cc';
 import { Board } from '../core/Board';
 import { createAdGate, IAdGate } from '../core/AdGate';
@@ -39,6 +39,7 @@ const PET_COLORS: Record<number, Color> = {
 @ccclass('GameApp')
 export class GameApp extends Component {
   private root!: Node;
+  private boardLayer: Node | null = null;
   private board: Board | null = null;
   private level: LevelDef | null = null;
   private adGate: IAdGate = createAdGate();
@@ -47,6 +48,9 @@ export class GameApp extends Component {
   private dragFrom: { r: number; c: number } | null = null;
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
+  private cellSize = 96;
+  private boardOriginX = 0;
+  private boardOriginY = 0;
 
   start() {
     this.buildRoot();
@@ -59,6 +63,10 @@ export class GameApp extends Component {
       scene?.getChildByName('Canvas') ??
       this.node.scene?.getChildByName('Canvas') ??
       this.node;
+    const canvasUi = canvas.getComponent(UITransform);
+    if (canvasUi) {
+      canvasUi.setContentSize(GameConfig.DESIGN_WIDTH, GameConfig.DESIGN_HEIGHT);
+    }
     for (const child of [...canvas.children]) {
       if (child.name === 'Camera' || child.name === 'GameRoot') continue;
       child.active = false;
@@ -66,7 +74,10 @@ export class GameApp extends Component {
     const existing = canvas.getChildByName('GameRoot');
     if (existing) existing.destroy();
     this.root = new Node('GameRoot');
-    this.root.addComponent(UITransform).setContentSize(view.getVisibleSize());
+    this.root.layer = canvas.layer;
+    this.root
+      .addComponent(UITransform)
+      .setContentSize(GameConfig.DESIGN_WIDTH, GameConfig.DESIGN_HEIGHT);
     const w = this.root.addComponent(Widget);
     w.isAlignTop = w.isAlignBottom = w.isAlignLeft = w.isAlignRight = true;
     w.top = w.bottom = w.left = w.right = 0;
@@ -78,6 +89,7 @@ export class GameApp extends Component {
     this.cellNodes = [];
     this.hudLabel = null;
     this.dragFrom = null;
+    this.boardLayer = null;
   }
 
   private loadLevelsThen(done: () => void) {
@@ -105,23 +117,23 @@ export class GameApp extends Component {
   private showMenu() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('合萌宠', 0, 120, 48, Color.WHITE);
-    this.makeLabel('合成相邻同阶萌宠过关', 0, 60, 22, new Color(200, 200, 200));
-    this.makeButton('开始', 0, -40, () => this.showSelect());
+    this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
+    this.makeLabel('拖动相邻同阶合成', 0, 140, 24, new Color(200, 200, 200));
+    this.makeButton('开始', 0, 40, () => this.showSelect());
   }
 
   private showSelect() {
     this.screen = 'select';
     this.clearRoot();
-    this.makeLabel('选关', 0, 260, 36, Color.WHITE);
-    this.makeButton('返回', -200, 260, () => this.showMenu());
+    this.makeLabel('选关', 0, 520, 40, Color.WHITE);
+    this.makeButton('返回', -220, 520, () => this.showMenu());
     const unlocked = getMaxUnlocked();
-    const startY = 180;
+    const startY = 420;
     for (let id = 1; id <= 25; id++) {
       const col = (id - 1) % 5;
       const row = Math.floor((id - 1) / 5);
-      const x = -200 + col * 100;
-      const y = startY - row * 70;
+      const x = -240 + col * 120;
+      const y = startY - row * 90;
       const locked = id > unlocked;
       const stars = getStars(id);
       const title = locked ? `${id} 🔒` : `${id} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
@@ -142,8 +154,8 @@ export class GameApp extends Component {
     this.board = new Board(this.level);
     this.screen = 'battle';
     this.clearRoot();
-    this.hudLabel = this.makeLabel('', 0, 280, 22, Color.WHITE);
-    this.makeButton('放弃', 220, 280, () => this.showSelect());
+    this.hudLabel = this.makeLabel('', 0, 560, 24, Color.WHITE);
+    this.makeButton('放弃', 240, 560, () => this.showSelect());
     this.buildBoardUi();
     this.refreshHud();
     this.checkEnd();
@@ -164,13 +176,27 @@ export class GameApp extends Component {
   private buildBoardUi() {
     if (!this.board) return;
     const size = GameConfig.BOARD_SIZE;
-    const cell = 72;
-    const originX = -((size - 1) * cell) / 2;
-    const originY = 40;
+    this.cellSize = 96;
+    this.boardOriginX = -((size - 1) * this.cellSize) / 2;
+    this.boardOriginY = 80;
+
+    this.boardLayer = new Node('BoardLayer');
+    this.boardLayer.layer = this.root.layer;
+    this.boardLayer
+      .addComponent(UITransform)
+      .setContentSize(size * this.cellSize + 20, size * this.cellSize + 20);
+    this.root.addChild(this.boardLayer);
+
     for (let r = 0; r < size; r++) {
       this.cellNodes[r] = [];
       for (let c = 0; c < size; c++) {
-        const n = this.makeCellNode(r, c, originX + c * cell, originY - r * cell, cell - 6);
+        const n = this.makeCellNode(
+          r,
+          c,
+          this.boardOriginX + c * this.cellSize,
+          this.boardOriginY - r * this.cellSize,
+          this.cellSize - 8,
+        );
         this.cellNodes[r][c] = n;
       }
     }
@@ -179,24 +205,68 @@ export class GameApp extends Component {
 
   private makeCellNode(r: number, c: number, x: number, y: number, side: number): Node {
     const n = new Node(`c_${r}_${c}`);
+    n.layer = this.root.layer;
     const ui = n.addComponent(UITransform);
     ui.setContentSize(side, side);
     n.setPosition(x, y, 0);
-    const label = this.attachLabel(n, '', 28, Color.BLACK);
+    n.addComponent(UIOpacity).opacity = 255;
+    const label = this.attachLabel(n, '', 30, Color.BLACK);
     n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
       e.propagationStopped = true;
       this.dragFrom = { r, c };
     });
-    n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+    // 抬起时用手指 UI 坐标命中目标格（不能用本节点 r,c，否则拖走永远合不成）
+    const finish = (e: EventTouch) => {
       e.propagationStopped = true;
-      this.onCellRelease(r, c);
-    });
-    n.on(Node.EventType.TOUCH_CANCEL, () => {
-      this.dragFrom = null;
-    });
-    this.root.addChild(n);
+      this.finishDrag(e);
+    };
+    n.on(Node.EventType.TOUCH_END, finish);
+    n.on(Node.EventType.TOUCH_CANCEL, finish);
+    this.boardLayer!.addChild(n);
     (n as Node & { _lbl?: Label })._lbl = label;
     return n;
+  }
+
+  private finishDrag(e: EventTouch) {
+    if (!this.dragFrom || !this.board) {
+      this.dragFrom = null;
+      return;
+    }
+    const target = this.hitCellAtUI(e.getUILocation());
+    const from = this.dragFrom;
+    this.dragFrom = null;
+    if (!target) return;
+    if (from.r === target.r && from.c === target.c) return;
+    const result = this.board.tryMerge(from.r, from.c, target.r, target.c);
+    if (!result.ok) return;
+    this.paintBoard();
+    this.refreshHud();
+    this.checkEnd();
+  }
+
+  /** UI 坐标 → 棋盘格（相对 GameRoot / BoardLayer 本地） */
+  private hitCellAtUI(uiPos: { x: number; y: number }): { r: number; c: number } | null {
+    if (!this.boardLayer) return null;
+    const ui = this.boardLayer.getComponent(UITransform);
+    if (!ui) return null;
+    const local = ui.convertToNodeSpaceAR(new Vec3(uiPos.x, uiPos.y, 0));
+    const size = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const cx = this.boardOriginX + c * this.cellSize;
+        const cy = this.boardOriginY - r * this.cellSize;
+        const half = (this.cellSize - 8) / 2;
+        if (
+          local.x >= cx - half &&
+          local.x <= cx + half &&
+          local.y >= cy - half &&
+          local.y <= cy + half
+        ) {
+          return { r, c };
+        }
+      }
+    }
+    return null;
   }
 
   private paintBoard() {
@@ -225,18 +295,6 @@ export class GameApp extends Component {
     return PET_COLORS[cell.level] ?? Color.WHITE;
   }
 
-  private onCellRelease(r: number, c: number) {
-    if (!this.board || !this.dragFrom) return;
-    const from = this.dragFrom;
-    this.dragFrom = null;
-    if (from.r === r && from.c === c) return;
-    const result = this.board.tryMerge(from.r, from.c, r, c);
-    if (!result.ok) return;
-    this.paintBoard();
-    this.refreshHud();
-    this.checkEnd();
-  }
-
   private checkEnd() {
     if (!this.board || !this.level) return;
     if (this.board.isWon()) {
@@ -254,21 +312,21 @@ export class GameApp extends Component {
     this.screen = 'settle';
     const levelId = this.level!.id;
     this.clearRoot();
-    this.makeLabel('过关!', 0, 120, 40, new Color(255, 220, 80));
-    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 60, 36, new Color(255, 200, 0));
-    this.makeButton('双倍奖励(广告)', 0, 0, async () => {
+    this.makeLabel('过关!', 0, 200, 48, new Color(255, 220, 80));
+    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
+    this.makeButton('双倍奖励(广告)', 0, 40, async () => {
       const r = await this.adGate.showRewarded();
       if (r === 'completed') {
-        this.makeLabel('已领双倍(演示)', 0, -160, 20, new Color(120, 255, 120));
+        this.makeLabel('已领双倍(演示)', 0, -200, 22, new Color(120, 255, 120));
       }
     });
-    this.makeButton('下一关', 0, -70, async () => {
+    this.makeButton('下一关', 0, -40, async () => {
       await this.adGate.showInterstitial(levelId);
       const next = levelId + 1;
       if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
       else this.showSelect();
     });
-    this.makeButton('选关', 0, -140, async () => {
+    this.makeButton('选关', 0, -120, async () => {
       await this.adGate.showInterstitial(levelId);
       this.showSelect();
     });
@@ -279,13 +337,13 @@ export class GameApp extends Component {
     const level = this.level!;
     const board = this.board!;
     this.clearRoot();
-    this.makeLabel('失败', 0, 100, 40, new Color(255, 100, 100));
+    this.makeLabel('失败', 0, 160, 48, new Color(255, 100, 100));
     const left = level.maxRevives - board.getReviveUsed();
     if (left > 0) {
-      this.makeButton(`看广告复活(剩${left})`, 0, 0, async () => {
+      this.makeButton(`看广告复活(剩${left})`, 0, 40, async () => {
         const r = await this.adGate.showRewarded();
         if (r !== 'completed') {
-          this.makeLabel('未看完，无奖励', 0, -160, 20, new Color(255, 180, 80));
+          this.makeLabel('未看完，无奖励', 0, -200, 22, new Color(255, 180, 80));
           return;
         }
         if (!board.applyRevive().ok) return;
@@ -293,19 +351,20 @@ export class GameApp extends Component {
         this.level = level;
         this.screen = 'battle';
         this.clearRoot();
-        this.hudLabel = this.makeLabel('', 0, 280, 22, Color.WHITE);
-        this.makeButton('放弃', 220, 280, () => this.showSelect());
+        this.hudLabel = this.makeLabel('', 0, 560, 24, Color.WHITE);
+        this.makeButton('放弃', 240, 560, () => this.showSelect());
         this.buildBoardUi();
         this.refreshHud();
         this.checkEnd();
       });
     }
-    this.makeButton('回选关', 0, -80, () => this.showSelect());
+    this.makeButton('回选关', 0, -50, () => this.showSelect());
   }
 
   private makeLabel(text: string, x: number, y: number, size: number, color: Color): Label {
     const n = new Node('Label');
-    n.addComponent(UITransform).setContentSize(600, size + 10);
+    n.layer = this.root.layer;
+    n.addComponent(UITransform).setContentSize(640, size + 12);
     n.setPosition(new Vec3(x, y, 0));
     const label = this.attachLabel(n, text, size, color);
     this.root.addChild(n);
@@ -329,22 +388,18 @@ export class GameApp extends Component {
     bg: Color = new Color(50, 140, 220),
   ) {
     const n = new Node('Btn_' + text);
+    n.layer = this.root.layer;
     const ui = n.addComponent(UITransform);
-    ui.setContentSize(180, 48);
+    ui.setContentSize(200, 56);
     n.setPosition(x, y, 0);
-    const label = this.attachLabel(n, text, 22, Color.WHITE);
-    label.color = Color.WHITE;
-    // 用颜色字符粗略区分；无 Sprite 材质时 Label 即可点
+    const label = this.attachLabel(n, text, 24, Color.WHITE);
+    label.color = bg.r + bg.g + bg.b < 200 ? new Color(220, 220, 220) : Color.WHITE;
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
       e.propagationStopped = true;
       onClick();
     });
-    // 背景提示：改 label 颜色偏按钮感
-    label.color = bg.r + bg.g + bg.b < 200 ? new Color(220, 220, 220) : Color.BLACK;
-    if (bg.r + bg.g + bg.b >= 200) label.color = Color.WHITE;
     this.root.addChild(n);
   }
 }
 
-// 避免未使用告警（类型导出给扩展）
 export type { PetLevel };

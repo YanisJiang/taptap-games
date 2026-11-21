@@ -12,6 +12,10 @@ export const GameConfig = {
   /** Android 包名占位 */
   ANDROID_PACKAGE: 'com.taptapgames.mergepets',
 
+  /** 手机竖屏设计分辨率 */
+  DESIGN_WIDTH: 720,
+  DESIGN_HEIGHT: 1280,
+
   BOARD_SIZE: 6 as const,
   MAX_PET_LEVEL: 8 as const,
 };
