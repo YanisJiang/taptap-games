@@ -1,0 +1,50 @@
+{
+  "name": "merge-pets",
+  "platform": "android",
+  "buildPath": "project://build",
+  "debug": true,
+  "md5Cache": false,
+  "replaceSplashScreen": false,
+  "mainBundleCompressionType": "merge_dep",
+  "mainBundleIsRemote": false,
+  "nativeCodeBundleMode": "wasm",
+  "startScene": "bcd75d16-77bd-4cb5-9fdf-6aa89bc2353e",
+  "outputName": "android",
+  "taskName": "android",
+  "packages": {
+    "android": {
+      "packageName": "com.taptapgames.mergepets",
+      "resizeableActivity": true,
+      "maxAspectRatio": "2.4",
+      "orientation": {
+        "portrait": true,
+        "upsideDown": false,
+        "landscapeRight": false,
+        "landscapeLeft": false
+      },
+      "apiLevel": 33,
+      "appABIs": ["arm64-v8a"],
+      "useDebugKeystore": true,
+      "keystorePath": "",
+      "keystorePassword": "",
+      "keystoreAlias": "",
+      "keystoreAliasPassword": "",
+      "appBundle": false,
+      "androidInstant": false,
+      "inputSDK": false,
+      "swappy": false,
+      "renderBackEnd": {
+        "vulkan": false,
+        "gles3": true,
+        "gles2": false
+      },
+      "sdkPath": "C:\\Users\\YanisJiang\\AppData\\Local\\Android\\Sdk",
+      "ndkPath": "C:\\Users\\YanisJiang\\AppData\\Local\\Android\\Sdk\\ndk\\23.2.8568313"
+    },
+    "native": {
+      "encrypted": false,
+      "xxteaKey": "",
+      "JobSystem": "none"
+    }
+  }
+}

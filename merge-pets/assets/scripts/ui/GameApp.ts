@@ -500,28 +500,28 @@ export class GameApp extends Component {
     this.screen = 'settle';
     const levelId = this.level!.id;
     this.clearRoot();
-    const title = this.makeLabel('进化成功!', 0, 200, 48, new Color(255, 220, 80));
+    const title = this.makeLabel('进化成功!', 0, 320, 48, new Color(255, 220, 80));
     title.node.setScale(0.4, 0.4, 1);
     Tween.stopAllByTarget(title.node);
     tween(title.node)
       .to(0.16, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
-    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 130, 40, new Color(255, 200, 0));
-    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 80, 24, new Color(255, 230, 140));
-    this.makeButton('双倍奖励', 0, 40, async () => {
+    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
+    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 120, 24, new Color(255, 230, 140));
+    this.makeButton('双倍奖励', 0, 20, async () => {
       const r = await this.adGate.showRewarded();
       if (r === 'completed') {
-        this.makeLabel('已领双倍(演示)', 0, -200, 22, new Color(120, 255, 120));
+        this.makeLabel('已领双倍(演示)', 0, -300, 22, new Color(120, 255, 120));
       }
     });
-    this.makeButton('下一关', 0, -40, async () => {
+    this.makeButton('下一关', 0, -100, async () => {
       await this.adGate.showInterstitial(levelId);
       const next = levelId + 1;
       if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
       else this.showSelect();
     });
-    this.makeButton('选关', 0, -120, async () => {
+    this.makeButton('选关', 0, -220, async () => {
       await this.adGate.showInterstitial(levelId);
       this.showSelect();
     });
