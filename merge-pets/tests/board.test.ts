@@ -199,6 +199,31 @@ describe('Board', () => {
     assert.equal(beforeEmpty, 34);
   });
 
+  it('builds combo score on consecutive merges and resets on move', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    board[0][1] = { level: 1 };
+    board[1][0] = { level: 1 };
+    board[1][1] = { level: 1 };
+    const b = new Board(
+      baseDef({
+        board,
+        moves: 10,
+        spawnPerPlay: 0,
+        goals: [{ type: 'score', count: 9999 }],
+      }),
+    );
+    b.tryPlay(0, 0, 0, 1); // -> Lv2 at 0,1, combo1, +20
+    assert.equal(b.getCombo(), 1);
+    assert.equal(b.getScore(), 20);
+    b.tryPlay(1, 0, 1, 1); // -> Lv2 at 1,1, combo2, +40
+    assert.equal(b.getCombo(), 2);
+    assert.equal(b.getScore(), 60);
+    b.tryPlay(0, 1, 0, 2); // move Lv2, combo reset
+    assert.equal(b.getCombo(), 0);
+    assert.equal(b.getScore(), 60);
+  });
+
   it('does not spawn when already won', () => {
     const board = emptyBoard();
     board[0][0] = { level: 2 };

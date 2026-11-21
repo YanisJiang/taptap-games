@@ -46,6 +46,7 @@ export class GameApp extends Component {
   private adGate: IAdGate = createAdGate();
   private cellNodes: CellView[][] = [];
   private hudLabel: Label | null = null;
+  private scoreLabel: Label | null = null;
   private dragFrom: { r: number; c: number } | null = null;
   private dragGhost: Node | null = null;
   private dragBusy = false;
@@ -99,6 +100,7 @@ export class GameApp extends Component {
     this.root.removeAllChildren();
     this.cellNodes = [];
     this.hudLabel = null;
+    this.scoreLabel = null;
     this.dragFrom = null;
     this.boardLayer = null;
     this.dragBusy = false;
@@ -130,7 +132,7 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 240, 56, Color.WHITE);
-    this.makeLabel('拖萌宠合成进化', 0, 170, 24, new Color(200, 220, 255));
+    this.makeLabel('连续合成打连击冲分', 0, 170, 24, new Color(200, 220, 255));
     this.makeLabel('每步会来新朋友，别堵死哦', 0, 125, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
@@ -176,7 +178,8 @@ export class GameApp extends Component {
     this.screen = 'battle';
     this.clearRoot();
     this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
-    this.hudLabel = this.makeLabel('', 0, 480, 24, Color.WHITE);
+    this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
+    this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
     this.buildBoardUi();
     this.refreshHud();
     this.checkEnd();
@@ -185,13 +188,20 @@ export class GameApp extends Component {
   private refreshHud() {
     if (!this.board || !this.level || !this.hudLabel) return;
     const g = this.level.goals
-      .map((goal) =>
-        goal.type === 'reachLevel'
-          ? `合成Lv${goal.level}x${goal.count}`
-          : `清障x${goal.count}`,
-      )
+      .map((goal) => {
+        if (goal.type === 'reachLevel') return `合成Lv${goal.level}x${goal.count}`;
+        if (goal.type === 'score') return `得分${goal.count}`;
+        return `清障x${goal.count}`;
+      })
       .join(' ');
     this.hudLabel.string = `第${this.level.id}关  步数${this.board.getMovesLeft()}  ${g}`;
+    if (this.scoreLabel) {
+      const combo = this.board.getCombo();
+      const gain = this.board.lastScoreGain;
+      const comboTxt = combo > 1 ? `  连击x${combo}` : '';
+      const gainTxt = gain > 0 ? `  +${gain}` : '';
+      this.scoreLabel.string = `分数 ${this.board.getScore()}${comboTxt}${gainTxt}`;
+    }
   }
 
   private buildBoardUi() {
@@ -305,7 +315,7 @@ export class GameApp extends Component {
     ghost.setPosition(this.ghostTarget);
     Tween.stopAllByTarget(ghost);
     tween(ghost)
-      .to(0.12, { scale: new Vec3(1.18, 1.18, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1.16, 1.16, 1) }, { easing: 'backOut' })
       .start();
   }
 
@@ -322,7 +332,7 @@ export class GameApp extends Component {
     if (!this.dragGhost || !this.dragGhost.isValid) return;
     const p = this.dragGhost.position;
     // 跟手插值，避免鬼影瞬移发涩
-    const k = 1 - Math.exp(-18 * dt);
+    const k = 1 - Math.exp(-26 * dt);
     this.dragGhost.setPosition(
       p.x + (this.ghostTarget.x - p.x) * k,
       p.y + (this.ghostTarget.y - p.y) * k,
@@ -374,6 +384,7 @@ export class GameApp extends Component {
     if (!result.ok) return;
     if (result.kind === 'merge') {
       this.playMergeJuice(target.r, target.c);
+      if (this.board.getCombo() >= 2) this.flashCombo();
     }
     if (this.board.lastSpawn) {
       this.playSpawnJuice(this.board.lastSpawn.r, this.board.lastSpawn.c);
@@ -382,14 +393,25 @@ export class GameApp extends Component {
     this.checkEnd();
   }
 
+  private flashCombo() {
+    if (!this.scoreLabel?.node?.isValid) return;
+    const n = this.scoreLabel.node;
+    Tween.stopAllByTarget(n);
+    n.setScale(1, 1, 1);
+    tween(n)
+      .to(0.08, { scale: new Vec3(1.12, 1.12, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .start();
+  }
+
   private playMergeJuice(r: number, c: number) {
     const n = this.cellNodes[r]?.[c];
     if (!n?.isValid) return;
     Tween.stopAllByTarget(n);
     n.setScale(1, 1, 1);
     tween(n)
-      .to(0.16, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
-      .to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .to(0.1, { scale: new Vec3(1.26, 1.26, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
   }
 
@@ -399,13 +421,13 @@ export class GameApp extends Component {
     Tween.stopAllByTarget(n);
     const op = n.getComponent(UIOpacity);
     if (op) op.opacity = 0;
-    n.setScale(0.15, 0.15, 1);
+    n.setScale(0.2, 0.2, 1);
     tween(n)
-      .to(0.22, { scale: new Vec3(1.1, 1.1, 1) }, { easing: 'backOut' })
-      .to(0.1, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .to(0.14, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+      .to(0.06, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
     if (op) {
-      tween(op).to(0.18, { opacity: 255 }, { easing: 'sineOut' }).start();
+      tween(op).to(0.12, { opacity: 255 }, { easing: 'sineOut' }).start();
     }
   }
 
@@ -482,10 +504,11 @@ export class GameApp extends Component {
     title.node.setScale(0.4, 0.4, 1);
     Tween.stopAllByTarget(title.node);
     tween(title.node)
-      .to(0.28, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
-      .to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .to(0.16, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
-    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
+    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 130, 40, new Color(255, 200, 0));
+    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 80, 24, new Color(255, 230, 140));
     this.makeButton('双倍奖励', 0, 40, async () => {
       const r = await this.adGate.showRewarded();
       if (r === 'completed') {
@@ -524,7 +547,8 @@ export class GameApp extends Component {
         this.screen = 'battle';
         this.clearRoot();
         this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
-        this.hudLabel = this.makeLabel('', 0, 480, 24, Color.WHITE);
+        this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
+        this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
         this.buildBoardUi();
         this.refreshHud();
         this.checkEnd();

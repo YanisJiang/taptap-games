@@ -193,7 +193,7 @@ const levels = [
   // 13～18 中盘：要 2 只目标 / 更高阶
   L(13, [[2, 2, 1], [2, 3, 1]], {
     moves: 55,
-    goals: [{ type: 'reachLevel', level: 4, count: 2 }],
+    goals: [{ type: 'score', count: 180 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.12,
   }),
@@ -212,7 +212,7 @@ const levels = [
   }),
   L(16, [[2, 1, 1], [2, 2, 1], [2, 4, 2]], {
     moves: 50,
-    goals: [{ type: 'reachLevel', level: 5, count: 2 }],
+    goals: [{ type: 'score', count: 320 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.18,
     maxRevives: 1,
@@ -237,7 +237,7 @@ const levels = [
   // 19～22 高压：偶发双刷
   L(19, [[2, 2, 2], [2, 3, 2]], {
     moves: 48,
-    goals: [{ type: 'reachLevel', level: 5, count: 2 }],
+    goals: [{ type: 'score', count: 450 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.22,
     maxRevives: 1,

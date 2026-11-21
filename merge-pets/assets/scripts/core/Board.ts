@@ -38,8 +38,12 @@ export class Board {
   private readonly def: LevelDef;
   private obstaclesCleared = 0;
   private readonly rng: () => number;
+  private score = 0;
+  private combo = 0;
   /** 最近一次刷子位置，供 UI 高亮 */
   lastSpawn: Pos | null = null;
+  /** 本步得分，供 UI 飘字 */
+  lastScoreGain = 0;
 
   constructor(def: LevelDef, rng: () => number = Math.random) {
     this.def = def;
@@ -48,6 +52,14 @@ export class Board {
     this.movesLeft = def.moves;
     this.cells = def.board.map((row) => row.map(cloneCell));
     this.assertSize();
+  }
+
+  getScore(): number {
+    return this.score;
+  }
+
+  getCombo(): number {
+    return this.combo;
   }
 
   private assertSize(): void {
@@ -245,16 +257,30 @@ export class Board {
     if (r1 === r2 && c1 === c2) return { ok: false, reason: 'illegal' };
 
     this.lastSpawn = null;
+    this.lastScoreGain = 0;
     let result: PlayResult;
     const mergePath = this.findMergePath(r1, c1, r2, c2);
     if (mergePath) result = this.tryMerge(r1, c1, r2, c2);
     else if (this.cells[r2][c2] === null) result = this.tryMove(r1, c1, r2, c2);
     else return { ok: false, reason: 'illegal' };
 
-    if (result.ok && !this.isWon()) {
-      this.spawnAfterPlay();
+    if (result.ok) {
+      this.applyScore(result);
+      if (!this.isWon()) this.spawnAfterPlay();
     }
     return result;
+  }
+
+  private applyScore(result: PlayResult) {
+    if (!result.ok) return;
+    if (result.kind === 'merge') {
+      this.combo += 1;
+      this.lastScoreGain = 10 * result.newLevel * this.combo;
+      this.score += this.lastScoreGain;
+    } else {
+      this.combo = 0;
+      this.lastScoreGain = 0;
+    }
   }
 
   private emptyCells(): Pos[] {
@@ -302,6 +328,9 @@ export class Board {
   private goalMet(g: Goal): boolean {
     if (g.type === 'reachLevel') {
       return this.countPetsAtLevel(g.level) >= g.count;
+    }
+    if (g.type === 'score') {
+      return this.score >= g.count;
     }
     return this.obstaclesCleared >= g.count;
   }

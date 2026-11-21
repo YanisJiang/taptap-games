@@ -9,7 +9,8 @@ export type Cell =
 
 export type Goal =
   | { type: 'reachLevel'; level: PetLevel; count: number }
-  | { type: 'clearObstacles'; count: number };
+  | { type: 'clearObstacles'; count: number }
+  | { type: 'score'; count: number };
 
 export type ReviveMode = 'addMoves' | 'clearCells';
 

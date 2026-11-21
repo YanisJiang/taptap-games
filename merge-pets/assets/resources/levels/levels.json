@@ -974,9 +974,8 @@
       ],
       "goals": [
         {
-          "type": "reachLevel",
-          "level": 4,
-          "count": 2
+          "type": "score",
+          "count": 180
         }
       ],
       "spawnPerPlay": 1,
@@ -1190,9 +1189,8 @@
       ],
       "goals": [
         {
-          "type": "reachLevel",
-          "level": 5,
-          "count": 2
+          "type": "score",
+          "count": 320
         }
       ],
       "spawnPerPlay": 1,
@@ -1408,9 +1406,8 @@
       ],
       "goals": [
         {
-          "type": "reachLevel",
-          "level": 5,
-          "count": 2
+          "type": "score",
+          "count": 450
         }
       ],
       "spawnPerPlay": 1,
