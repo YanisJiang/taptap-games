@@ -586,8 +586,8 @@
       "id": 9,
       "moves": 48,
       "maxRevives": 2,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
       "board": [
         [
           {
@@ -612,12 +612,8 @@
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null,
           null
         ],
@@ -689,26 +685,18 @@
         ],
         [
           null,
-          {
-            "obstacle": true
-          },
           null,
           null,
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null
         ],
         [
           null,
-          {
-            "obstacle": true
-          },
           null,
           null,
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null
         ],
         [
@@ -746,8 +734,8 @@
       "id": 11,
       "moves": 52,
       "maxRevives": 2,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -772,21 +760,15 @@
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null,
           null
         ],
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
+          null,
           null,
           null,
           null
@@ -850,26 +832,18 @@
           null
         ],
         [
-          {
-            "obstacle": true
-          },
           null,
           null,
           null,
           null,
-          {
-            "obstacle": true
-          }
+          null,
+          null
         ],
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null,
           null
         ],
@@ -1087,10 +1061,10 @@
         ],
         [
           null,
-          null,
           {
-            "obstacle": true
+            "level": 1
           },
+          null,
           null,
           null,
           null
@@ -1556,8 +1530,8 @@
       "id": 22,
       "moves": 55,
       "maxRevives": 1,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 8,
       "board": [
         [
           {
@@ -1582,12 +1556,8 @@
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
+          null,
+          null,
           null,
           null
         ],
@@ -1783,11 +1753,11 @@
           null,
           null,
           null,
-          {
-            "obstacle": true
-          },
           null,
-          null
+          null,
+          {
+            "level": 2
+          }
         ],
         [
           null,
@@ -1810,9 +1780,7 @@
           null
         ],
         [
-          {
-            "obstacle": true
-          },
+          null,
           null,
           null,
           null,

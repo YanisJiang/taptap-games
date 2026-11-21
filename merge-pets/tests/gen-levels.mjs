@@ -1,5 +1,6 @@
 /**
- * 关卡递进：前 5 教程 → 入门刷子 → 障碍 → 中盘 → 冲分变奏 → 高压 → 终局
+ * 关卡递进：前 5 教程 → 入门刷子 → 分置加压 → 中盘 → 冲分变奏 → 高压 → 终局
+ * 一笔寻路下障碍挡路感弱，本表不再铺障碍（逻辑仍保留，测试可测）。
  * node tests/gen-levels.mjs
  */
 import fs from 'node:fs';
@@ -160,34 +161,26 @@ const levels = [
     spawnLv2Chance: 0.1,
   }),
 
-  // —— 9～12 障碍：Lv4 → Lv5 ——
+  // —— 9～12 分置加压：角落/对边开局，Lv4 → Lv5 ——
   L(9, [[0, 0, 1], [0, 1, 1], [5, 4, 1], [5, 5, 1]], {
-    obs: [[2, 2], [2, 3]],
     moves: 48,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.08,
-    reviveMode: 'clearCells',
-    reviveValue: 2,
   }),
   L(10, [[0, 2, 2], [0, 3, 1], [5, 2, 1], [5, 3, 1]], {
-    obs: [[2, 1], [2, 4], [3, 1], [3, 4]],
     moves: 50,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.1,
   }),
   L(11, [[1, 0, 1], [1, 5, 1], [4, 0, 2], [4, 5, 2]], {
-    obs: [[2, 2], [2, 3], [3, 2]],
     moves: 52,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.12,
-    reviveMode: 'clearCells',
-    reviveValue: 2,
   }),
   L(12, [[0, 0, 2], [0, 5, 2], [5, 0, 1], [5, 5, 1]], {
-    obs: [[2, 0], [2, 5], [3, 2], [3, 3]],
     moves: 54,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
@@ -207,8 +200,7 @@ const levels = [
     spawnPerPlay: 1,
     spawnLv2Chance: 0.15,
   }),
-  L(15, [[2, 1, 2], [2, 3, 2], [4, 4, 1]], {
-    obs: [[3, 2]],
+  L(15, [[2, 1, 2], [2, 3, 2], [4, 4, 1], [3, 1, 1]], {
     moves: 58,
     goals: [{ type: 'reachLevel', level: 5, count: 2 }],
     spawnPerPlay: 1,
@@ -230,7 +222,7 @@ const levels = [
     maxRevives: 1,
   }),
 
-  // —— 18～22 高压：Lv6 + 双刷/障碍 ——
+  // —— 18～22 高压：Lv6 + 双刷 ——
   L(18, [[0, 0, 1], [0, 1, 1], [5, 5, 3]], {
     moves: 58,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
@@ -262,14 +254,12 @@ const levels = [
     reviveValue: 8,
   }),
   L(22, [[0, 0, 2], [0, 1, 2], [5, 4, 2], [5, 5, 2]], {
-    obs: [[2, 2], [2, 3]],
     moves: 55,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.22,
     maxRevives: 1,
-    reviveMode: 'clearCells',
-    reviveValue: 2,
+    reviveValue: 8,
   }),
 
   // —— 23～25 终局 Lv6～7 ——
@@ -288,14 +278,12 @@ const levels = [
     maxRevives: 1,
     reviveValue: 10,
   }),
-  L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3]], {
-    obs: [[0, 3], [3, 0]],
+  L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3], [0, 5, 2]], {
     moves: 60,
     goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.28,
     maxRevives: 1,
-    reviveMode: 'addMoves',
     reviveValue: 10,
   }),
 ];
