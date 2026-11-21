@@ -135,8 +135,8 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 240, 56, Color.WHITE);
-    this.makeLabel('连续合成打连击冲分', 0, 170, 24, new Color(200, 220, 255));
-    this.makeLabel('每步会来新朋友，别堵死哦', 0, 125, 20, new Color(255, 190, 140));
+    this.makeLabel('前5关教学，难度慢慢加', 0, 170, 24, new Color(200, 220, 255));
+    this.makeLabel('中后期有刷子、障碍和冲分', 0, 125, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
