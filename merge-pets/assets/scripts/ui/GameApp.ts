@@ -126,7 +126,7 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
-    this.makeLabel('拖到空格移动，同阶合成', 0, 140, 24, new Color(200, 200, 200));
+    this.makeLabel('一笔拖到空格或同阶', 0, 140, 24, new Color(200, 200, 200));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -318,21 +318,65 @@ export class GameApp extends Component {
     const target = this.hitCellAtUI(e.getUILocation());
     const from = this.dragFrom;
     this.dragFrom = null;
-    this.clearDragGhost();
     const src = this.cellNodes[from.r]?.[from.c];
     if (src) {
       const op = src.getComponent(UIOpacity);
       if (op) op.opacity = 255;
     }
     if (!target || (from.r === target.r && from.c === target.c)) {
+      this.clearDragGhost();
       this.paintBoard();
       return;
     }
-    const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
-    this.paintBoard();
-    if (!result.ok) return;
-    this.refreshHud();
-    this.checkEnd();
+
+    // 先算整段路径，再跟手滑过去，最后落子（整次 1 步）
+    let path =
+      this.board.findMergePath(from.r, from.c, target.r, target.c) ??
+      this.board.findPathToEmpty(from.r, from.c, target.r, target.c);
+    if (!path || path.length < 2) {
+      this.clearDragGhost();
+      this.paintBoard();
+      return;
+    }
+
+    this.animateAlongPath(path, () => {
+      if (!this.board) return;
+      const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
+      this.clearDragGhost();
+      this.paintBoard();
+      if (!result.ok) return;
+      this.refreshHud();
+      this.checkEnd();
+    });
+  }
+
+  private cellRootPos(r: number, c: number): Vec3 {
+    const lp = this.boardLayer?.position ?? new Vec3();
+    return new Vec3(
+      lp.x + this.boardOriginX + c * this.cellSize,
+      lp.y + this.boardOriginY - r * this.cellSize,
+      0,
+    );
+  }
+
+  private animateAlongPath(path: { r: number; c: number }[], done: () => void) {
+    if (!this.dragGhost || path.length < 2) {
+      done();
+      return;
+    }
+    const ghost = this.dragGhost;
+    let i = 0;
+    ghost.setPosition(this.cellRootPos(path[0].r, path[0].c));
+    const step = () => {
+      i += 1;
+      if (i >= path.length) {
+        done();
+        return;
+      }
+      ghost.setPosition(this.cellRootPos(path[i].r, path[i].c));
+      this.scheduleOnce(step, 0.045);
+    };
+    this.scheduleOnce(step, 0.02);
   }
 
   private hitCellAtUI(uiPos: { x: number; y: number }): { r: number; c: number } | null {

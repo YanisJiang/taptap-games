@@ -118,6 +118,41 @@ describe('Board', () => {
     assert.equal(b.isWon(), true);
   });
 
+  it('one stroke moves across empty cells costing one move', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    const b = new Board(baseDef({ board, moves: 3 }));
+    const r = b.tryPlay(0, 0, 0, 4);
+    assert.equal(r.ok, true);
+    if (r.ok) {
+      assert.equal(r.kind, 'move');
+      assert.ok(r.path.length >= 5);
+    }
+    assert.deepEqual(b.getCell(0, 4), { level: 1 });
+    assert.equal(b.getCell(0, 0), null);
+    assert.equal(b.getMovesLeft(), 2);
+  });
+
+  it('one stroke merge via empty path costs one move', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 2 };
+    board[0][3] = { level: 2 };
+    const b = new Board(
+      baseDef({
+        board,
+        moves: 2,
+        goals: [{ type: 'reachLevel', level: 3, count: 1 }],
+      }),
+    );
+    const r = b.tryPlay(0, 0, 0, 3);
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.kind, 'merge');
+    assert.deepEqual(b.getCell(0, 3), { level: 3 });
+    assert.equal(b.getCell(0, 0), null);
+    assert.equal(b.getMovesLeft(), 1);
+    assert.equal(b.isWon(), true);
+  });
+
   it('applyRevive addMoves increases moves and respects max', () => {
     const board = emptyBoard();
     board[0][0] = { level: 1 };

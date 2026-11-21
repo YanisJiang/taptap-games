@@ -1,8 +1,10 @@
 import type { Cell, Goal, LevelDef, PetLevel } from './Types';
 import { GameConfig } from '../config/GameConfig';
 
-export type MergeOk = { ok: true; kind: 'merge'; newLevel: PetLevel };
-export type MoveOk = { ok: true; kind: 'move' };
+export type Pos = { r: number; c: number };
+
+export type MergeOk = { ok: true; kind: 'merge'; newLevel: PetLevel; path: Pos[] };
+export type MoveOk = { ok: true; kind: 'move'; path: Pos[] };
 export type PlayFail = { ok: false; reason: string };
 export type MergeResult = MergeOk | PlayFail;
 export type PlayResult = MergeOk | MoveOk | PlayFail;
@@ -21,15 +23,20 @@ function isObstacle(c: Cell): boolean {
   return c !== null && 'obstacle' in c;
 }
 
+const DIRS: Pos[] = [
+  { r: 0, c: 1 },
+  { r: 1, c: 0 },
+  { r: 0, c: -1 },
+  { r: -1, c: 0 },
+];
+
 export class Board {
   private cells: Cell[][];
   private movesLeft: number;
   private readonly movesTotal: number;
   private reviveUsed = 0;
   private readonly def: LevelDef;
-  /** 本局已清除的障碍数量（用于 clearObstacles 目标） */
   private obstaclesCleared = 0;
-  private readonly initialObstacleCount: number;
 
   constructor(def: LevelDef) {
     this.def = def;
@@ -37,7 +44,6 @@ export class Board {
     this.movesLeft = def.moves;
     this.cells = def.board.map((row) => row.map(cloneCell));
     this.assertSize();
-    this.initialObstacleCount = this.countObstacles();
   }
 
   private assertSize(): void {
@@ -97,9 +103,66 @@ export class Board {
   }
 
   private isOrthoAdjacent(r1: number, c1: number, r2: number, c2: number): boolean {
-    const dr = Math.abs(r1 - r2);
-    const dc = Math.abs(c1 - c2);
-    return dr + dc === 1;
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+  }
+
+  private key(r: number, c: number): string {
+    return `${r},${c}`;
+  }
+
+  /**
+   * 从起点经空格走到终点（终点须为空）。
+   * 起点有棋子时视为离开后腾空，路径含起点与终点。
+   */
+  findPathToEmpty(sr: number, sc: number, tr: number, tc: number): Pos[] | null {
+    if (!this.inBounds(sr, sc) || !this.inBounds(tr, tc)) return null;
+    if (!isPet(this.cells[sr][sc])) return null;
+    if (this.cells[tr][tc] !== null) return null;
+    if (sr === tr && sc === tc) return null;
+
+    const n = GameConfig.BOARD_SIZE;
+    const q: Pos[] = [{ r: sr, c: sc }];
+    const prev = new Map<string, string | null>();
+    prev.set(this.key(sr, sc), null);
+
+    while (q.length) {
+      const cur = q.shift()!;
+      if (cur.r === tr && cur.c === tc) {
+        return this.rebuildPath(prev, sr, sc, tr, tc);
+      }
+      for (const d of DIRS) {
+        const nr = cur.r + d.r;
+        const nc = cur.c + d.c;
+        if (!this.inBounds(nr, nc)) continue;
+        const k = this.key(nr, nc);
+        if (prev.has(k)) continue;
+        const cell = this.cells[nr][nc];
+        // 可走：空格；或仍是起点（不会再进）
+        if (cell !== null && !(nr === sr && nc === sc)) continue;
+        prev.set(k, this.key(cur.r, cur.c));
+        q.push({ r: nr, c: nc });
+      }
+    }
+    return null;
+  }
+
+  private rebuildPath(
+    prev: Map<string, string | null>,
+    sr: number,
+    sc: number,
+    tr: number,
+    tc: number,
+  ): Pos[] {
+    const path: Pos[] = [];
+    let k: string | null = this.key(tr, tc);
+    while (k) {
+      const [r, c] = k.split(',').map(Number);
+      path.push({ r, c });
+      k = prev.get(k) ?? null;
+    }
+    path.reverse();
+    if (path.length < 2 || path[0].r !== sr || path[0].c !== sc) return [];
+    return path;
   }
 
   canMerge(r1: number, c1: number, r2: number, c2: number): boolean {
@@ -113,40 +176,75 @@ export class Board {
     return true;
   }
 
-  /** 萌宠拖到相邻空格 */
+  /** 空格：存在经空格的路径即可（不限相邻） */
   canMove(r1: number, c1: number, r2: number, c2: number): boolean {
-    if (!this.inBounds(r1, c1) || !this.inBounds(r2, c2)) return false;
-    if (!this.isOrthoAdjacent(r1, c1, r2, c2)) return false;
+    const path = this.findPathToEmpty(r1, c1, r2, c2);
+    return !!path && path.length >= 2;
+  }
+
+  /**
+   * 同阶合成：已相邻，或能经空格走到目标旁的空格再合上。
+   * 返回走近路径（最后一格为合成目标）。
+   */
+  findMergePath(r1: number, c1: number, r2: number, c2: number): Pos[] | null {
+    if (!this.inBounds(r1, c1) || !this.inBounds(r2, c2)) return null;
     const a = this.cells[r1][c1];
     const b = this.cells[r2][c2];
-    return isPet(a) && b === null;
+    if (!isPet(a) || !isPet(b)) return null;
+    if (a.level !== b.level || a.level >= GameConfig.MAX_PET_LEVEL) return null;
+    if (r1 === r2 && c1 === c2) return null;
+
+    if (this.isOrthoAdjacent(r1, c1, r2, c2)) {
+      return [
+        { r: r1, c: c1 },
+        { r: r2, c: c2 },
+      ];
+    }
+
+    for (const d of DIRS) {
+      const ar = r2 + d.r;
+      const ac = c2 + d.c;
+      if (!this.inBounds(ar, ac)) continue;
+      if (this.cells[ar][ac] !== null) continue;
+      const toApproach = this.findPathToEmpty(r1, c1, ar, ac);
+      if (!toApproach || toApproach.length < 2) continue;
+      return [...toApproach, { r: r2, c: c2 }];
+    }
+    return null;
   }
 
   tryMerge(r1: number, c1: number, r2: number, c2: number): MergeResult {
     if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
-    if (!this.canMerge(r1, c1, r2, c2)) return { ok: false, reason: 'illegal' };
+    const path = this.findMergePath(r1, c1, r2, c2);
+    if (!path) return { ok: false, reason: 'illegal' };
     const a = this.cells[r1][c1] as { level: PetLevel };
     const newLevel = (a.level + 1) as PetLevel;
     this.cells[r1][c1] = null;
     this.cells[r2][c2] = { level: newLevel };
     this.movesLeft -= 1;
-    return { ok: true, kind: 'merge', newLevel };
+    return { ok: true, kind: 'merge', newLevel, path };
   }
 
   tryMove(r1: number, c1: number, r2: number, c2: number): PlayResult {
     if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
-    if (!this.canMove(r1, c1, r2, c2)) return { ok: false, reason: 'illegal' };
+    const path = this.findPathToEmpty(r1, c1, r2, c2);
+    if (!path || path.length < 2) return { ok: false, reason: 'illegal' };
     this.cells[r2][c2] = cloneCell(this.cells[r1][c1]);
     this.cells[r1][c1] = null;
     this.movesLeft -= 1;
-    return { ok: true, kind: 'move' };
+    return { ok: true, kind: 'move', path };
   }
 
-  /** 合成优先，否则挪到空格；都非法则失败 */
+  /** 一笔拖到位：合成或经空格移动，成功整次只扣 1 步 */
   tryPlay(r1: number, c1: number, r2: number, c2: number): PlayResult {
-    if (this.canMerge(r1, c1, r2, c2)) return this.tryMerge(r1, c1, r2, c2);
-    if (this.canMove(r1, c1, r2, c2)) return this.tryMove(r1, c1, r2, c2);
     if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
+    if (r1 === r2 && c1 === c2) return { ok: false, reason: 'illegal' };
+
+    const mergePath = this.findMergePath(r1, c1, r2, c2);
+    if (mergePath) return this.tryMerge(r1, c1, r2, c2);
+
+    if (this.cells[r2][c2] === null) return this.tryMove(r1, c1, r2, c2);
+
     return { ok: false, reason: 'illegal' };
   }
 
@@ -168,30 +266,34 @@ export class Board {
     return this.goalsMet();
   }
 
-  private forEachOrthoPair(fn: (r: number, c: number, r2: number, c2: number) => boolean): boolean {
+  private hasAnyMerge(): boolean {
     const n = GameConfig.BOARD_SIZE;
-    const dirs = [
-      [0, 1],
-      [1, 0],
-    ];
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
-        for (const [dr, dc] of dirs) {
-          const r2 = r + dr;
-          const c2 = c + dc;
-          if (r2 < n && c2 < n && fn(r, c, r2, c2)) return true;
+        if (!isPet(this.cells[r][c])) continue;
+        for (let r2 = 0; r2 < n; r2++) {
+          for (let c2 = 0; c2 < n; c2++) {
+            if (this.findMergePath(r, c, r2, c2)) return true;
+          }
         }
       }
     }
     return false;
   }
 
-  private hasAnyMerge(): boolean {
-    return this.forEachOrthoPair((r, c, r2, c2) => this.canMerge(r, c, r2, c2));
-  }
-
   private hasAnyMove(): boolean {
-    return this.forEachOrthoPair((r, c, r2, c2) => this.canMove(r, c, r2, c2));
+    const n = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (!isPet(this.cells[r][c])) continue;
+        for (let r2 = 0; r2 < n; r2++) {
+          for (let c2 = 0; c2 < n; c2++) {
+            if (this.canMove(r, c, r2, c2)) return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   isLost(): boolean {
@@ -208,7 +310,6 @@ export class Board {
       this.reviveUsed += 1;
       return { ok: true };
     }
-    // clearCells：清掉最多 reviveValue 个障碍；不足则清空格相邻占位——按 Spec 清格
     let left = this.def.reviveValue;
     const n = GameConfig.BOARD_SIZE;
     for (let r = 0; r < n && left > 0; r++) {
@@ -220,7 +321,6 @@ export class Board {
         }
       }
     }
-    // 若障碍不足，再清空任意萌宠格腾空间（仍算复活生效）
     for (let r = 0; r < n && left > 0; r++) {
       for (let c = 0; c < n && left > 0; c++) {
         if (isPet(this.cells[r][c])) {
