@@ -9,6 +9,15 @@ export const GameConfig = {
   /** true：真机走 Tap 登录 + 合规实名；编辑器/非 Android 自动 skipped */
   TAP_AUTH_ENABLED: true,
 
+  /**
+   * 隐私政策 https 链接（与 Tap 商店「隐私政策链接」保持一致）。
+   * 空字符串时「查看隐私政策」会提示待配置，不影响同意流程。
+   */
+  PRIVACY_POLICY_URL: '',
+
+  /** 适龄提示文案（健康忠告页） */
+  AGE_RATING_TIP: '8+',
+
   /** Dirichlet 媒体（非密钥；密钥见 resources/config/ad-secrets.json，已 gitignore） */
   TAPAD_MEDIA_ID: 1195104,
   TAPAD_MEDIA_NAME: '形合',

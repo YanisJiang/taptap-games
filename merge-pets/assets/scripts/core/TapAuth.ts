@@ -6,6 +6,8 @@ export type AuthResult = 'ok' | 'cancelled' | 'restricted' | 'failed' | 'skipped
 type TapSecrets = { tapClientId?: string; tapClientToken?: string };
 
 const BRIDGE = 'com/cocos/game/TapAuthBridge';
+const POLL_MS = 400;
+const POLL_MAX_MS = 180000;
 
 let cachedSecrets: TapSecrets | null | undefined;
 
@@ -41,7 +43,23 @@ function callBridge(method: string, signature: string, ...args: unknown[]): stri
   }
 }
 
-/** 真机：Tap 登录 + 合规；编辑器/关开关 → skipped */
+function mapPoll(r: string): AuthResult | 'pending' {
+  if (r === 'pending' || r === 'idle') return 'pending';
+  if (
+    r === 'ok' ||
+    r === 'cancelled' ||
+    r === 'restricted' ||
+    r === 'failed' ||
+    r === 'skipped' ||
+    r === 'no_sdk'
+  ) {
+    return r;
+  }
+  if (r === 'no_activity') return 'failed';
+  return 'failed';
+}
+
+/** 真机：异步 Tap 登录 + 合规（不阻塞 JS）；编辑器 / 关开关 → skipped */
 export function ensureTapAuth(done: (r: AuthResult) => void): void {
   if (!GameConfig.TAP_AUTH_ENABLED) {
     done('skipped');
@@ -56,25 +74,33 @@ export function ensureTapAuth(done: (r: AuthResult) => void): void {
       done('failed');
       return;
     }
-    const r = callBridge(
+    const start = callBridge(
       'startAuth',
       '(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;',
       s.tapClientId,
       s.tapClientToken,
     );
-    if (
-      r === 'ok' ||
-      r === 'cancelled' ||
-      r === 'restricted' ||
-      r === 'failed' ||
-      r === 'skipped' ||
-      r === 'no_sdk'
-    ) {
-      done(r);
-    } else if (r === 'no_activity') {
-      done('failed');
-    } else {
-      done('failed');
+    if (start === 'ok') {
+      done('ok');
+      return;
     }
+    if (start === 'failed' || start === 'no_activity' || start === 'no_sdk') {
+      done(start === 'no_sdk' ? 'no_sdk' : 'failed');
+      return;
+    }
+    const t0 = Date.now();
+    const tick = () => {
+      const mapped = mapPoll(callBridge('pollAuthResult', '()Ljava/lang/String;'));
+      if (mapped !== 'pending') {
+        done(mapped);
+        return;
+      }
+      if (Date.now() - t0 > POLL_MAX_MS) {
+        done('failed');
+        return;
+      }
+      setTimeout(tick, POLL_MS);
+    };
+    setTimeout(tick, POLL_MS);
   });
 }
