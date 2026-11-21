@@ -94,6 +94,8 @@ export class GameApp extends Component {
   /** 是否正在打每日挑战 */
   private dailyMode = false;
   private lastDailyClearGain = 0;
+  /** 本关新收录的萌宠等级（结算回放短卡） */
+  private runAlbumUnlocks: PetLevel[] = [];
   private cellSize = 96;
   private boardOriginX = 0;
   private boardOriginY = 0;
@@ -230,6 +232,7 @@ export class GameApp extends Component {
   private startDailyChallenge() {
     const daily = ensureDailyChallenge();
     this.dailyMode = true;
+    this.runAlbumUnlocks = [];
     this.level = buildDailyLevel(daily.date);
     this.board = new Board(this.level);
     this.screen = 'battle';
@@ -237,7 +240,13 @@ export class GameApp extends Component {
     this.mountBattleChrome();
     this.buildBoardUi();
     this.refreshHud();
-    this.showGoalIntro();
+    const meta = describeDaily(daily.date);
+    this.introLock = true;
+    FeedbackJuice.onDailyIntro({
+      title: meta.title,
+      blurb: meta.blurb,
+      onDone: () => this.showGoalIntro(),
+    });
     this.checkEnd();
   }
 
@@ -453,6 +462,7 @@ export class GameApp extends Component {
   }
 
   private startBattle(levelId: number) {
+    this.runAlbumUnlocks = [];
     this.level = getLevel(levelId);
     this.board = new Board(this.level);
     this.screen = 'battle';
@@ -870,7 +880,8 @@ export class GameApp extends Component {
       });
       if (combo >= 2) FeedbackJuice.onCombo(combo);
       if (unlockAlbumPet(result.newLevel)) {
-        this.toast(`图鉴新收录 Lv${result.newLevel}`, new Color(160, 255, 200));
+        this.runAlbumUnlocks.push(result.newLevel);
+        FeedbackJuice.onAlbumUnlock({ level: result.newLevel });
       }
     }
     if (this.board.lastSpawn) {
@@ -974,7 +985,18 @@ export class GameApp extends Component {
     const levelId = this.level!.id;
     const settleScore = this.board?.getScore() ?? 0;
     this.clearRoot();
-    const title = this.makeLabel('进化成功!', 0, 320, 48, new Color(255, 220, 80));
+    const titleText = this.dailyMode ? '今日挑战完成!' : '进化成功!';
+    const titleColor = this.dailyMode ? new Color(120, 200, 255) : new Color(255, 220, 80);
+    const title = this.makeLabel(titleText, 0, 320, 48, titleColor);
+    if (this.dailyMode) {
+      this.makeLabel(
+        describeDaily(ensureDailyChallenge().date).title,
+        0,
+        270,
+        22,
+        new Color(160, 210, 255),
+      );
+    }
     const starsLabel = this.makeLabel('', 0, 210, 40, new Color(255, 200, 0));
     const scoreLabel = this.makeLabel('本关得分 0', 0, 140, 24, new Color(255, 230, 140));
     const parts: string[] = [];
@@ -984,8 +1006,15 @@ export class GameApp extends Component {
       parts.length > 0
         ? `${parts.join(' ')}（总${getCandy()}） 连胜${getWinStreak()}`
         : `无新关卡糖 总${getCandy()} 连胜${getWinStreak()}`;
-    const candyLabel = this.makeLabel(candyLine, 0, 100, 20, new Color(255, 200, 120));
-    FeedbackJuice.onWinSettle({
+    const candyGain = this.lastWinCandy + this.lastDailyClearGain;
+    const candyLabel = this.makeLabel(
+      candyGain > 0 ? '糖果 +0' : candyLine,
+      0,
+      100,
+      20,
+      new Color(255, 200, 120),
+    );
+    const starDone = FeedbackJuice.onWinSettle({
       stars: this.lastStars,
       titleNode: title.node,
       starsLabel,
@@ -993,7 +1022,17 @@ export class GameApp extends Component {
       candyLabel,
       score: settleScore,
       candyText: candyLine,
+      candyGain,
     });
+    if (this.dailyMode) {
+      FeedbackJuice.onDailyClear({ titleNode: title.node, candyLabel });
+    }
+    // 结算回放本关新收录（局内已播过，再短卡一次收口）
+    let albumAt = starDone + 0.95;
+    for (const lv of this.runAlbumUnlocks) {
+      FeedbackJuice.onAlbumUnlock({ level: lv, delaySec: albumAt });
+      albumAt += 1.05;
+    }
 
     let btnY = 20;
     if (this.lastWinCandy > 0) {

@@ -29,6 +29,32 @@ export type WinSettleInput = {
   candyLabel: Label;
   score: number;
   candyText: string;
+  /** 本关实发糖果；>0 时结算行 count-up + punch */
+  candyGain?: number;
+};
+
+export type CandyGainInput = {
+  candyLabel: Label;
+  gain: number;
+  finalText: string;
+  delaySec?: number;
+};
+
+export type AlbumUnlockInput = {
+  level: number;
+  delaySec?: number;
+};
+
+/** 图鉴短卡用的等级色（与 PetDraw BODY 对齐） */
+const ALBUM_TINT: Record<number, Color> = {
+  1: new Color(120, 210, 130),
+  2: new Color(90, 180, 245),
+  3: new Color(255, 210, 70),
+  4: new Color(255, 145, 95),
+  5: new Color(200, 130, 255),
+  6: new Color(80, 230, 210),
+  7: new Color(250, 110, 160),
+  8: new Color(255, 220, 60),
 };
 
 /** 局内/结算轻量反馈层：挂在 GameRoot 下，clearRoot 时随子节点销毁 */
@@ -143,9 +169,135 @@ export const FeedbackJuice = {
     }
   },
 
-  onWinSettle(input: WinSettleInput): void {
+  /** 每日挑战进局横幅；结束后调 onDone（接目标 intro） */
+  onDailyIntro(input: { title: string; blurb: string; onDone?: () => void }): void {
+    const { title, blurb, onDone } = input;
+    const finish = () => {
+      if (onDone) onDone();
+    };
+    if (!this._overlay?.isValid) {
+      finish();
+      return;
+    }
     this.bringToFront();
-    const { stars, titleNode, starsLabel, scoreLabel, candyLabel, score, candyText } = input;
+    const card = new Node('DailyIntro');
+    card.layer = this._overlay.layer;
+    const cardUi = card.addComponent(UITransform);
+    cardUi.setContentSize(520, 140);
+    cardUi.hitTest = () => false;
+
+    const gfx = card.addComponent(Graphics);
+    gfx.fillColor = new Color(24, 48, 78, 235);
+    gfx.roundRect(-260, -70, 520, 140, 16);
+    gfx.fill();
+    gfx.strokeColor = new Color(120, 190, 255, 220);
+    gfx.lineWidth = 3;
+    gfx.roundRect(-260, -70, 520, 140, 16);
+    gfx.stroke();
+
+    const titleN = new Node('DailyTitle');
+    titleN.layer = card.layer;
+    const titleUi = titleN.addComponent(UITransform);
+    titleUi.setContentSize(480, 48);
+    titleUi.hitTest = () => false;
+    const titleLb = titleN.addComponent(Label);
+    titleLb.string = title;
+    titleLb.fontSize = 34;
+    titleLb.color = new Color(160, 220, 255);
+    titleLb.horizontalAlign = Label.HorizontalAlign.CENTER;
+    titleN.setPosition(0, 22, 0);
+    card.addChild(titleN);
+
+    const blurbN = new Node('DailyBlurb');
+    blurbN.layer = card.layer;
+    const blurbUi = blurbN.addComponent(UITransform);
+    blurbUi.setContentSize(480, 40);
+    blurbUi.hitTest = () => false;
+    const blurbLb = blurbN.addComponent(Label);
+    blurbLb.string = blurb;
+    blurbLb.fontSize = 22;
+    blurbLb.color = new Color(200, 220, 240);
+    blurbLb.horizontalAlign = Label.HorizontalAlign.CENTER;
+    blurbN.setPosition(0, -28, 0);
+    card.addChild(blurbN);
+
+    let op = card.getComponent(UIOpacity);
+    if (!op) op = card.addComponent(UIOpacity);
+    op.opacity = 0;
+    card.setPosition(0, 120, 0);
+    card.setScale(0.85, 0.85, 1);
+    this._overlay.addChild(card);
+
+    AudioBus.play('switch', 0.75, 1.05);
+    const hold = 0.9;
+    tween(op).to(0.12, { opacity: 255 }, { easing: 'sineOut' }).start();
+    tween(card)
+      .to(0.14, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .delay(hold)
+      .to(0.18, { scale: new Vec3(0.96, 0.96, 1), position: new Vec3(0, 160, 0) }, { easing: 'sineIn' })
+      .call(() => {
+        if (card.isValid) card.destroy();
+        finish();
+      })
+      .start();
+    tween(op)
+      .delay(0.34 + hold)
+      .to(0.18, { opacity: 0 }, { easing: 'sineIn' })
+      .start();
+  },
+
+  /** 每日通关轻脉冲（不叠第二套 win fanfare） */
+  onDailyClear(input: { titleNode?: Node | null; candyLabel?: Label | null }): void {
+    this.bringToFront();
+    const { titleNode, candyLabel } = input;
+    if (titleNode?.isValid) {
+      Tween.stopAllByTarget(titleNode);
+      titleNode.setScale(1, 1, 1);
+      tween(titleNode)
+        .to(0.1, { scale: new Vec3(1.12, 1.12, 1) }, { easing: 'backOut' })
+        .to(0.1, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+        .start();
+    }
+    if (candyLabel?.node?.isValid) {
+      tween(candyLabel.node)
+        .delay(0.35)
+        .call(() => {
+          if (candyLabel.node?.isValid) this.punchHud(candyLabel.node);
+        })
+        .start();
+    }
+    if (!this._overlay?.isValid) return;
+    const ring = new Node('DailyClearRing');
+    ring.layer = this._overlay.layer;
+    const ringUi = ring.addComponent(UITransform);
+    ringUi.setContentSize(200, 200);
+    ringUi.hitTest = () => false;
+    const gfx = ring.addComponent(Graphics);
+    gfx.strokeColor = new Color(100, 190, 255, 200);
+    gfx.lineWidth = 5;
+    gfx.circle(0, 0, 50);
+    gfx.stroke();
+    let op = ring.getComponent(UIOpacity);
+    if (!op) op = ring.addComponent(UIOpacity);
+    op.opacity = 220;
+    ring.setPosition(0, 320, 0);
+    ring.setScale(0.5, 0.5, 1);
+    this._overlay.addChild(ring);
+    tween(ring)
+      .to(0.35, { scale: new Vec3(1.6, 1.6, 1) }, { easing: 'sineOut' })
+      .call(() => {
+        if (ring.isValid) ring.destroy();
+      })
+      .start();
+    tween(op).to(0.35, { opacity: 0 }, { easing: 'sineIn' }).start();
+  },
+
+  /** @returns 星级序列结束时刻（秒），供结算后续成长演出对齐 */
+  onWinSettle(input: WinSettleInput): number {
+    this.bringToFront();
+    const { stars, titleNode, starsLabel, scoreLabel, candyLabel, score, candyText, candyGain } =
+      input;
     // 通关 fanfare：主句 + 短尾拉长（delay 挂 overlay，避免被标题 tween stop 掉）
     AudioBus.play('win', 1);
     if (this._overlay?.isValid) {
@@ -194,8 +346,178 @@ export const FeedbackJuice = {
     this.fadeInLabel(scoreLabel, starDone);
     this.countUpScore(scoreLabel, score, starDone + 0.05);
 
-    candyLabel.string = candyText;
-    this.fadeInLabel(candyLabel, starDone + 0.28);
+    const gain = candyGain ?? 0;
+    if (gain > 0) {
+      candyLabel.string = `糖果 +0`;
+      this.fadeInLabel(candyLabel, starDone + 0.28);
+      this.onCandyGain({
+        candyLabel,
+        gain,
+        finalText: candyText,
+        delaySec: starDone + 0.35,
+      });
+    } else {
+      candyLabel.string = candyText;
+      this.fadeInLabel(candyLabel, starDone + 0.28);
+    }
+    return starDone;
+  },
+
+  /** 结算糖果行：count-up → 定稿文案 → punch */
+  onCandyGain(input: CandyGainInput): void {
+    const { candyLabel, gain, finalText, delaySec = 0 } = input;
+    if (gain <= 0 || !candyLabel?.node?.isValid) return;
+    const n = candyLabel.node;
+    const steps = Math.min(10, Math.max(4, Math.ceil(gain / 2)));
+    const stepTime = 0.045;
+    for (let i = 1; i <= steps; i++) {
+      const value = Math.round((gain * i) / steps);
+      tween(n)
+        .delay(delaySec + (i - 1) * stepTime)
+        .call(() => {
+          if (candyLabel.node?.isValid) candyLabel.string = `糖果 +${value}`;
+        })
+        .start();
+    }
+    const doneAt = delaySec + steps * stepTime;
+    tween(n)
+      .delay(doneAt)
+      .call(() => {
+        if (!candyLabel.node?.isValid) return;
+        candyLabel.string = finalText;
+        AudioBus.play('star', 0.85, 1.08);
+        this.punchHud(candyLabel.node);
+        this.spawnCandyFlecks(candyLabel.node);
+      })
+      .start();
+  },
+
+  /** 图鉴新收录短卡（不挡触控）；可 delay 用于结算回放 */
+  onAlbumUnlock(input: AlbumUnlockInput): void {
+    if (!this._overlay?.isValid) return;
+    const { level, delaySec = 0 } = input;
+    const run = () => {
+      if (!this._overlay?.isValid) return;
+      this.bringToFront();
+      const card = new Node('AlbumUnlockCard');
+      card.layer = this._overlay.layer;
+      const cardUi = card.addComponent(UITransform);
+      cardUi.setContentSize(360, 160);
+      cardUi.hitTest = () => false;
+
+      const gfx = card.addComponent(Graphics);
+      gfx.fillColor = new Color(28, 34, 52, 230);
+      gfx.roundRect(-180, -80, 360, 160, 18);
+      gfx.fill();
+      gfx.strokeColor = new Color(255, 230, 140, 200);
+      gfx.lineWidth = 3;
+      gfx.roundRect(-180, -80, 360, 160, 18);
+      gfx.stroke();
+
+      const tint = ALBUM_TINT[level] ?? new Color(200, 200, 200);
+      gfx.fillColor = tint;
+      gfx.circle(-110, 0, 36);
+      gfx.fill();
+      gfx.fillColor = new Color(40, 40, 50);
+      gfx.circle(-122, 8, 5);
+      gfx.circle(-98, 8, 5);
+      gfx.fill();
+
+      const title = new Node('AlbumTitle');
+      title.layer = card.layer;
+      const titleUi = title.addComponent(UITransform);
+      titleUi.setContentSize(200, 40);
+      titleUi.hitTest = () => false;
+      const titleLb = title.addComponent(Label);
+      titleLb.string = '新收录';
+      titleLb.fontSize = 28;
+      titleLb.color = new Color(255, 240, 160);
+      titleLb.horizontalAlign = Label.HorizontalAlign.LEFT;
+      title.setPosition(20, 28, 0);
+      card.addChild(title);
+
+      const sub = new Node('AlbumLv');
+      sub.layer = card.layer;
+      const subUi = sub.addComponent(UITransform);
+      subUi.setContentSize(200, 40);
+      subUi.hitTest = () => false;
+      const subLb = sub.addComponent(Label);
+      subLb.string = `萌宠 Lv${level}`;
+      subLb.fontSize = 36;
+      subLb.color = tint;
+      subLb.horizontalAlign = Label.HorizontalAlign.LEFT;
+      sub.setPosition(20, -22, 0);
+      card.addChild(sub);
+
+      let op = card.getComponent(UIOpacity);
+      if (!op) op = card.addComponent(UIOpacity);
+      op.opacity = 0;
+      card.setPosition(0, 80, 0);
+      card.setScale(0.7, 0.7, 1);
+      this._overlay.addChild(card);
+
+      AudioBus.play('mergeBig', 0.7, 1.05);
+      Tween.stopAllByTarget(card);
+      Tween.stopAllByTarget(op);
+      tween(op).to(0.12, { opacity: 255 }, { easing: 'sineOut' }).start();
+      tween(card)
+        .to(0.14, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+        .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+        .delay(0.85)
+        .to(0.2, { scale: new Vec3(0.95, 0.95, 1), position: new Vec3(0, 120, 0) }, { easing: 'sineIn' })
+        .call(() => {
+          if (card.isValid) card.destroy();
+        })
+        .start();
+      tween(op)
+        .delay(1.07)
+        .to(0.2, { opacity: 0 }, { easing: 'sineIn' })
+        .start();
+    };
+    if (delaySec <= 0) {
+      run();
+      return;
+    }
+    if (this._overlay?.isValid) {
+      tween(this._overlay)
+        .delay(delaySec)
+        .call(run)
+        .start();
+    }
+  },
+
+  /** 几粒糖点飞向糖果行（轻量 Graphics，无粒子系统） */
+  spawnCandyFlecks(target: Node): void {
+    if (!this._overlay?.isValid || !target?.isValid) return;
+    const overlay = this._overlay;
+    const ui = overlay.getComponent(UITransform);
+    if (!ui) return;
+    const world = target.worldPosition;
+    const local = ui.convertToNodeSpaceAR(new Vec3(world.x, world.y, world.z));
+    for (let i = 0; i < 3; i++) {
+      const fleck = new Node(`CandyFleck${i}`);
+      fleck.layer = overlay.layer;
+      const fUi = fleck.addComponent(UITransform);
+      fUi.setContentSize(24, 24);
+      fUi.hitTest = () => false;
+      const gfx = fleck.addComponent(Graphics);
+      gfx.fillColor = new Color(255, 190, 90, 230);
+      gfx.circle(0, 0, 8);
+      gfx.fill();
+      let op = fleck.getComponent(UIOpacity);
+      if (!op) op = fleck.addComponent(UIOpacity);
+      op.opacity = 255;
+      const ox = (i - 1) * 48;
+      fleck.setPosition(local.x + ox, local.y - 70, 0);
+      overlay.addChild(fleck);
+      tween(fleck)
+        .to(0.28, { position: new Vec3(local.x, local.y, 0) }, { easing: 'sineIn' })
+        .call(() => {
+          if (fleck.isValid) fleck.destroy();
+        })
+        .start();
+      tween(op).delay(0.18).to(0.12, { opacity: 0 }, { easing: 'sineIn' }).start();
+    }
   },
 
   onFail(titleNode: Node): void {
