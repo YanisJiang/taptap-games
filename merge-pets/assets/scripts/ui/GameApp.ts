@@ -37,10 +37,10 @@ const PET_COLORS: Record<number, Color> = {
   7: new Color(240, 90, 140),
   8: new Color(255, 210, 40),
 };
-const EMPTY_FILL = new Color(55, 62, 78);
-const EMPTY_STROKE = new Color(120, 130, 150);
-const OBSTACLE_FILL = new Color(40, 40, 48);
-const BOARD_BG = new Color(30, 34, 48);
+const EMPTY_FILL = new Color(70, 78, 98);
+const EMPTY_STROKE = new Color(140, 150, 170);
+const OBSTACLE_FILL = new Color(45, 45, 55);
+const BOARD_BG = new Color(36, 42, 58);
 
 @ccclass('GameApp')
 export class GameApp extends Component {
@@ -127,24 +127,30 @@ export class GameApp extends Component {
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
     this.makeLabel('拖动相邻同阶合成', 0, 140, 24, new Color(200, 200, 200));
-    this.makeButton('开始', 0, 40, () => this.showSelect());
+    this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
   private showSelect() {
     this.screen = 'select';
     this.clearRoot();
-    this.makeLabel('选关', 0, 520, 40, Color.WHITE);
-    this.makeButton('返回', -220, 520, () => this.showMenu());
+    this.makeLabel('选关', 0, 540, 40, Color.WHITE);
+    this.makeButton('返回', 0, 470, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
     const unlocked = getMaxUnlocked();
-    const startY = 420;
+    const cellW = 112;
+    const cellH = 72;
+    const gapX = 8;
+    const gapY = 10;
+    const cols = 5;
+    const startX = -((cols - 1) * (cellW + gapX)) / 2;
+    const startY = 380;
     for (let id = 1; id <= 25; id++) {
-      const col = (id - 1) % 5;
-      const row = Math.floor((id - 1) / 5);
-      const x = -240 + col * 120;
-      const y = startY - row * 90;
+      const col = (id - 1) % cols;
+      const row = Math.floor((id - 1) / cols);
+      const x = startX + col * (cellW + gapX);
+      const y = startY - row * (cellH + gapY);
       const locked = id > unlocked;
       const stars = getStars(id);
-      const title = locked ? `${id} 🔒` : `${id} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`;
+      const title = locked ? `${id}` : `${id} ${'*'.repeat(stars)}`;
       this.makeButton(
         title,
         x,
@@ -152,7 +158,9 @@ export class GameApp extends Component {
         () => {
           if (!locked) this.startBattle(id);
         },
-        locked ? new Color(90, 90, 90) : new Color(60, 120, 200),
+        locked ? new Color(70, 74, 86) : new Color(55, 130, 210),
+        cellW,
+        cellH,
       );
     }
   }
@@ -162,8 +170,8 @@ export class GameApp extends Component {
     this.board = new Board(this.level);
     this.screen = 'battle';
     this.clearRoot();
-    this.hudLabel = this.makeLabel('', 0, 560, 24, Color.WHITE);
-    this.makeButton('放弃', 240, 560, () => this.showSelect());
+    this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
+    this.hudLabel = this.makeLabel('', 0, 480, 24, Color.WHITE);
     this.buildBoardUi();
     this.refreshHud();
     this.checkEnd();
@@ -174,27 +182,30 @@ export class GameApp extends Component {
     const g = this.level.goals
       .map((goal) =>
         goal.type === 'reachLevel'
-          ? `合成Lv${goal.level}×${goal.count}`
-          : `清障×${goal.count}`,
+          ? `合成Lv${goal.level}x${goal.count}`
+          : `清障x${goal.count}`,
       )
-      .join(' / ');
-    this.hudLabel.string = `关卡 ${this.level.id}  步数 ${this.board.getMovesLeft()}  ${g}`;
+      .join(' ');
+    this.hudLabel.string = `第${this.level.id}关  步数${this.board.getMovesLeft()}  ${g}`;
   }
 
   private buildBoardUi() {
     if (!this.board) return;
     const size = GameConfig.BOARD_SIZE;
     this.cellSize = 96;
+    // 格子中心对称分布在 BoardLayer 原点，与底图同中心，避免错位
     this.boardOriginX = -((size - 1) * this.cellSize) / 2;
-    this.boardOriginY = 80;
+    this.boardOriginY = ((size - 1) * this.cellSize) / 2;
 
     this.boardLayer = new Node('BoardLayer');
     this.boardLayer.layer = this.root.layer;
-    const boardW = size * this.cellSize + 24;
-    const boardH = size * this.cellSize + 24;
+    const boardW = size * this.cellSize + 28;
+    const boardH = size * this.cellSize + 28;
     this.boardLayer.addComponent(UITransform).setContentSize(boardW, boardH);
     const boardGfx = this.boardLayer.addComponent(Graphics);
-    this.fillRoundRect(boardGfx, boardW, boardH, BOARD_BG, new Color(90, 100, 130), 12);
+    this.fillRoundRect(boardGfx, boardW, boardH, BOARD_BG, new Color(100, 110, 140), 16);
+    // 棋盘放在竖屏中部偏下，底图与格子共用同一原点
+    this.boardLayer.setPosition(0, -40, 0);
     this.root.addChild(this.boardLayer);
 
     for (let r = 0; r < size; r++) {
@@ -205,7 +216,7 @@ export class GameApp extends Component {
           c,
           this.boardOriginX + c * this.cellSize,
           this.boardOriginY - r * this.cellSize,
-          this.cellSize - 10,
+          this.cellSize - 12,
         );
         this.cellNodes[r][c] = n;
       }
@@ -238,7 +249,7 @@ export class GameApp extends Component {
     n.addComponent(UIOpacity).opacity = 255;
     n._gfx = n.addComponent(Graphics);
     n._side = side;
-    n._lbl = this.attachLabel(n, '', 28, Color.WHITE);
+    n._lbl = this.makeCenteredLabel(n, '', 28, Color.WHITE, side, side);
     n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
       e.propagationStopped = true;
       this.beginDrag(r, c, e);
@@ -270,15 +281,13 @@ export class GameApp extends Component {
 
   private spawnDragGhost(cell: Cell, e: EventTouch) {
     this.clearDragGhost();
-    const side = this.cellSize - 10;
+    const side = this.cellSize - 12;
     const ghost = new Node('DragGhost');
     ghost.layer = this.root.layer;
     ghost.addComponent(UITransform).setContentSize(side, side);
     const gfx = ghost.addComponent(Graphics);
-    const fill = this.cellFill(cell);
-    this.fillRoundRect(gfx, side, side, fill, Color.WHITE, 14);
-    const lbl = this.attachLabel(ghost, this.cellText(cell), 30, Color.WHITE);
-    lbl.color = Color.WHITE;
+    this.fillRoundRect(gfx, side, side, this.cellFill(cell), Color.WHITE, 14);
+    this.makeCenteredLabel(ghost, this.cellText(cell), 30, Color.WHITE, side, side);
     ghost.setScale(1.12, 1.12, 1);
     this.root.addChild(ghost);
     this.dragGhost = ghost;
@@ -295,9 +304,7 @@ export class GameApp extends Component {
   }
 
   private clearDragGhost() {
-    if (this.dragGhost && this.dragGhost.isValid) {
-      this.dragGhost.destroy();
-    }
+    if (this.dragGhost && this.dragGhost.isValid) this.dragGhost.destroy();
     this.dragGhost = null;
   }
 
@@ -317,11 +324,7 @@ export class GameApp extends Component {
       const op = src.getComponent(UIOpacity);
       if (op) op.opacity = 255;
     }
-    if (!target) {
-      this.paintBoard();
-      return;
-    }
-    if (from.r === target.r && from.c === target.c) {
+    if (!target || (from.r === target.r && from.c === target.c)) {
       this.paintBoard();
       return;
     }
@@ -338,7 +341,7 @@ export class GameApp extends Component {
     if (!ui) return null;
     const local = ui.convertToNodeSpaceAR(new Vec3(uiPos.x, uiPos.y, 0));
     const size = GameConfig.BOARD_SIZE;
-    const half = (this.cellSize - 10) / 2;
+    const half = (this.cellSize - 12) / 2;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const cx = this.boardOriginX + c * this.cellSize;
@@ -366,20 +369,20 @@ export class GameApp extends Component {
         const dragging = this.dragFrom?.r === r && this.dragFrom?.c === c;
         const op = n.getComponent(UIOpacity);
         if (op) op.opacity = dragging ? 90 : 255;
-        const side = n._side ?? this.cellSize - 10;
+        const side = n._side ?? this.cellSize - 12;
         if (n._gfx) {
           this.fillRoundRect(
             n._gfx,
             side,
             side,
             this.cellFill(cell),
-            dragging ? new Color(255, 255, 255) : EMPTY_STROKE,
+            dragging ? Color.WHITE : EMPTY_STROKE,
             12,
           );
         }
         const lbl = n._lbl!;
         lbl.string = this.cellText(cell);
-        lbl.color = cell && 'level' in cell ? Color.WHITE : new Color(180, 190, 210);
+        lbl.color = cell && 'level' in cell ? Color.WHITE : new Color(190, 200, 220);
       }
     }
   }
@@ -404,9 +407,7 @@ export class GameApp extends Component {
       this.showSettle();
       return;
     }
-    if (this.board.isLost()) {
-      this.showFail();
-    }
+    if (this.board.isLost()) this.showFail();
   }
 
   private showSettle() {
@@ -414,8 +415,8 @@ export class GameApp extends Component {
     const levelId = this.level!.id;
     this.clearRoot();
     this.makeLabel('过关!', 0, 200, 48, new Color(255, 220, 80));
-    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
-    this.makeButton('双倍奖励(广告)', 0, 40, async () => {
+    this.makeLabel(`${'*'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
+    this.makeButton('双倍奖励', 0, 40, async () => {
       const r = await this.adGate.showRewarded();
       if (r === 'completed') {
         this.makeLabel('已领双倍(演示)', 0, -200, 22, new Color(120, 255, 120));
@@ -441,7 +442,7 @@ export class GameApp extends Component {
     this.makeLabel('失败', 0, 160, 48, new Color(255, 100, 100));
     const left = level.maxRevives - board.getReviveUsed();
     if (left > 0) {
-      this.makeButton(`看广告复活(剩${left})`, 0, 40, async () => {
+      this.makeButton(`看广告复活(${left})`, 0, 40, async () => {
         const r = await this.adGate.showRewarded();
         if (r !== 'completed') {
           this.makeLabel('未看完，无奖励', 0, -200, 22, new Color(255, 180, 80));
@@ -452,8 +453,8 @@ export class GameApp extends Component {
         this.level = level;
         this.screen = 'battle';
         this.clearRoot();
-        this.hudLabel = this.makeLabel('', 0, 560, 24, Color.WHITE);
-        this.makeButton('放弃', 240, 560, () => this.showSelect());
+        this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
+        this.hudLabel = this.makeLabel('', 0, 480, 24, Color.WHITE);
         this.buildBoardUi();
         this.refreshHud();
         this.checkEnd();
@@ -462,22 +463,41 @@ export class GameApp extends Component {
     this.makeButton('回选关', 0, -50, () => this.showSelect());
   }
 
+  /** 标题文字：独立节点，居中 */
   private makeLabel(text: string, x: number, y: number, size: number, color: Color): Label {
     const n = new Node('Label');
     n.layer = this.root.layer;
-    n.addComponent(UITransform).setContentSize(640, size + 12);
+    n.addComponent(UITransform).setContentSize(640, size + 16);
     n.setPosition(new Vec3(x, y, 0));
-    const label = this.attachLabel(n, text, size, color);
+    const label = this.makeCenteredLabel(n, text, size, color, 640, size + 16);
     this.root.addChild(n);
     return label;
   }
 
-  private attachLabel(n: Node, text: string, size: number, color: Color): Label {
-    const label = n.addComponent(Label);
+  /**
+   * 文字放在子节点，避免与同节点 Graphics 抢 UITransform 导致偏位/看不见。
+   */
+  private makeCenteredLabel(
+    parent: Node,
+    text: string,
+    fontSize: number,
+    color: Color,
+    w: number,
+    h: number,
+  ): Label {
+    const txt = new Node('txt');
+    txt.layer = parent.layer;
+    txt.addComponent(UITransform).setContentSize(w, h);
+    txt.setPosition(0, 0, 0);
+    const label = txt.addComponent(Label);
     label.string = text;
-    label.fontSize = size;
+    label.fontSize = fontSize;
+    label.lineHeight = fontSize + 4;
     label.color = color;
-    label.overflow = Label.Overflow.NONE;
+    label.horizontalAlign = Label.HorizontalAlign.CENTER;
+    label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.overflow = Label.Overflow.SHRINK;
+    parent.addChild(txt);
     return label;
   }
 
@@ -487,15 +507,16 @@ export class GameApp extends Component {
     y: number,
     onClick: () => void,
     bg: Color = new Color(50, 140, 220),
+    width = 220,
+    height = 60,
   ) {
-    const n = new Node('Btn_' + text);
+    const n = new Node('Btn');
     n.layer = this.root.layer;
-    n.addComponent(UITransform).setContentSize(220, 60);
+    n.addComponent(UITransform).setContentSize(width, height);
     n.setPosition(x, y, 0);
     const gfx = n.addComponent(Graphics);
-    this.fillRoundRect(gfx, 220, 60, bg, new Color(255, 255, 255), 14);
-    const label = this.attachLabel(n, text, 24, Color.WHITE);
-    label.color = Color.WHITE;
+    this.fillRoundRect(gfx, width, height, bg, new Color(230, 240, 255), 14);
+    this.makeCenteredLabel(n, text, 24, Color.WHITE, width - 12, height - 8);
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
       e.propagationStopped = true;
       onClick();
