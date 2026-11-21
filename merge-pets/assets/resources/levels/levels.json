@@ -2,10 +2,10 @@
   "levels": [
     {
       "id": 1,
-      "moves": 12,
+      "moves": 8,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -66,14 +66,16 @@
           "level": 2,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 0,
+      "spawnLv2Chance": 0
     },
     {
       "id": 2,
-      "moves": 16,
+      "moves": 20,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -85,6 +87,14 @@
         ],
         [
           null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
           {
             "level": 1
           },
@@ -99,20 +109,10 @@
           null,
           null,
           null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
           {
-            "level": 2
+            "level": 1
           },
-          {
-            "level": 2
-          },
+          null,
           null
         ],
         [
@@ -138,35 +138,33 @@
           "level": 3,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 0,
+      "spawnLv2Chance": 0
     },
     {
       "id": 3,
-      "moves": 18,
+      "moves": 24,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
+          null,
+          null,
           null,
           null,
           null,
           null
         ],
         [
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
           null,
+          {
+            "level": 1
+          },
+          {
+            "level": 1
+          },
           null,
           null,
           null
@@ -188,7 +186,6 @@
           null
         ],
         [
-          null,
           null,
           null,
           null,
@@ -197,7 +194,8 @@
           },
           {
             "level": 2
-          }
+          },
+          null
         ],
         [
           null,
@@ -214,14 +212,16 @@
           "level": 3,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0
     },
     {
       "id": 4,
-      "moves": 20,
+      "moves": 36,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -241,18 +241,24 @@
         ],
         [
           null,
+          null,
           {
             "level": 1
           },
           {
             "level": 1
           },
+          null,
+          null
+        ],
+        [
+          null,
           {
-            "level": 2
+            "level": 1
           },
-          {
-            "level": 2
-          },
+          null,
+          null,
+          null,
           null
         ],
         [
@@ -260,18 +266,6 @@
           null,
           null,
           null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
           null,
           null
         ],
@@ -287,17 +281,19 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 4,
+          "level": 3,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0
     },
     {
       "id": 5,
-      "moves": 22,
+      "moves": 40,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -309,18 +305,14 @@
         ],
         [
           null,
+          null,
           {
             "level": 1
           },
           {
             "level": 1
           },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
+          null,
           null
         ],
         [
@@ -335,11 +327,9 @@
           null,
           null,
           {
-            "level": 3
+            "level": 2
           },
-          {
-            "level": 3
-          },
+          null,
           null,
           null
         ],
@@ -366,88 +356,110 @@
           "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.05
     },
     {
       "id": 6,
-      "moves": 24,
+      "moves": 42,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
+          {
+            "level": 1
+          },
           {
             "level": 1
           },
           null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           {
             "level": 1
           },
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
           {
             "level": 1
-          },
-          null,
-          {
-            "level": 1
-          },
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          }
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 3,
+          "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.08
     },
     {
       "id": 7,
-      "moves": 22,
+      "moves": 44,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
           {
             "level": 2
           },
@@ -455,8 +467,6 @@
           {
             "level": 2
           },
-          null,
-          null,
           null
         ],
         [
@@ -470,35 +480,15 @@
         [
           null,
           null,
-          null,
-          null,
-          null,
-          {
-            "level": 2
-          }
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
           {
             "level": 1
           },
           null,
           null,
-          null,
-          null,
           null
         ],
         [
-          {
-            "level": 1
-          },
+          null,
           null,
           null,
           null,
@@ -509,32 +499,22 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 3,
+          "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.1
     },
     {
       "id": 8,
-      "moves": 26,
+      "moves": 46,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
-          {
-            "level": 2
-          },
-          null,
-          null,
-          {
-            "level": 2
-          },
-          null
-        ],
-        [
-          null,
           null,
           null,
           null,
@@ -542,9 +522,6 @@
           null
         ],
         [
-          {
-            "level": 1
-          },
           null,
           {
             "level": 1
@@ -553,7 +530,8 @@
           null,
           {
             "level": 1
-          }
+          },
+          null
         ],
         [
           null,
@@ -573,11 +551,21 @@
         ],
         [
           null,
+          {
+            "level": 1
+          },
           null,
           null,
           {
             "level": 1
           },
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ]
@@ -585,41 +573,27 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 3,
+          "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.1
     },
     {
       "id": 9,
-      "moves": 28,
+      "moves": 48,
       "maxRevives": 2,
-      "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveMode": "clearCells",
+      "reviveValue": 2,
       "board": [
         [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
           {
-            "level": 3
+            "level": 1
           },
-          null,
-          null,
-          null,
-          null,
           {
-            "level": 3
-          }
-        ],
-        [
-          null,
-          null,
+            "level": 1
+          },
           null,
           null,
           null,
@@ -635,13 +609,33 @@
         ],
         [
           null,
-          {
-            "level": 2
-          },
           null,
           {
-            "level": 2
+            "obstacle": true
           },
+          {
+            "obstacle": true
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          {
+            "obstacle": true
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ],
@@ -664,26 +658,60 @@
           "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.1
     },
     {
       "id": 10,
-      "moves": 30,
+      "moves": 50,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
+          null,
+          null,
+          {
+            "level": 2
+          },
           {
             "level": 1
           },
           null,
+          null
+        ],
+        [
           null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          {
+            "obstacle": true
+          },
           null,
           null,
           {
-            "level": 1
-          }
+            "obstacle": true
+          },
+          null
+        ],
+        [
+          null,
+          {
+            "obstacle": true
+          },
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          null
         ],
         [
           null,
@@ -704,36 +732,6 @@
           },
           null,
           null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 2
-          }
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          {
-            "level": 2
-          },
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 2
-          }
         ]
       ],
       "goals": [
@@ -742,125 +740,149 @@
           "level": 4,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.12
     },
     {
       "id": 11,
-      "moves": 28,
+      "moves": 52,
       "maxRevives": 2,
       "reviveMode": "clearCells",
       "reviveValue": 2,
       "board": [
         [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
           {
             "level": 1
           },
-          {
-            "level": 1
-          },
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
           null,
           {
             "obstacle": true
           },
-          {
-            "obstacle": true
-          },
-          null,
-          null
-        ],
-        [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 1
-          },
           {
             "level": 1
           }
+        ],
+        [
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          {
+            "obstacle": true
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          {
+            "obstacle": true
+          },
+          null,
+          null
+        ],
+        [
+          {
+            "level": 2
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "level": 2
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 3,
+          "level": 5,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.12
     },
     {
       "id": 12,
-      "moves": 30,
+      "moves": 54,
       "maxRevives": 2,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
       "board": [
         [
-          null,
-          null,
           {
             "level": 2
           },
+          null,
+          null,
+          null,
+          null,
           {
             "level": 2
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "obstacle": true
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "obstacle": true
+          }
+        ],
+        [
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          {
+            "obstacle": true
           },
           null,
           null
         ],
         [
           null,
-          {
-            "obstacle": true
-          },
           null,
           null,
-          {
-            "obstacle": true
-          },
-          null
-        ],
-        [
-          null,
-          null,
-          {
-            "obstacle": true
-          },
           null,
           null,
           null
@@ -876,97 +898,31 @@
           {
             "level": 1
           }
-        ],
-        [
-          null,
-          {
-            "obstacle": true
-          },
-          null,
-          null,
-          {
-            "obstacle": true
-          },
-          null
-        ],
-        [
-          null,
-          null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          null,
-          null
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 3,
+          "level": 5,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.15
     },
     {
       "id": 13,
-      "moves": 32,
+      "moves": 55,
       "maxRevives": 2,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
       "board": [
         [
-          {
-            "level": 2
-          },
           null,
           null,
           null,
           null,
-          {
-            "level": 2
-          }
-        ],
-        [
-          {
-            "level": 2
-          },
           null,
-          null,
-          null,
-          null,
-          {
-            "level": 2
-          }
-        ],
-        [
-          null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          null
-        ],
-        [
-          null,
-          {
-            "obstacle": true
-          },
-          null,
-          null,
-          {
-            "obstacle": true
-          },
           null
         ],
         [
@@ -986,6 +942,30 @@
           {
             "level": 1
           },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ]
@@ -994,60 +974,24 @@
         {
           "type": "reachLevel",
           "level": 4,
-          "count": 1
+          "count": 2
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.12
     },
     {
       "id": 14,
-      "moves": 30,
+      "moves": 56,
       "maxRevives": 2,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          null,
-          null
-        ],
-        [
-          null,
-          {
-            "level": 3
-          },
           null,
           null,
-          {
-            "level": 3
-          },
-          null
-        ],
-        [
-          {
-            "obstacle": true
-          },
-          null,
-          null,
-          null,
-          null,
-          {
-            "obstacle": true
-          }
-        ],
-        [
-          null,
-          null,
-          null,
-          {
-            "obstacle": true
-          },
           null,
           null
         ],
@@ -1060,9 +1004,7 @@
             "level": 2
           },
           null,
-          {
-            "level": 1
-          },
+          null,
           null
         ],
         [
@@ -1070,28 +1012,55 @@
           null,
           null,
           null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
           {
             "level": 1
           },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
           null
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 4,
+          "level": 5,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.15
     },
     {
       "id": 15,
-      "moves": 34,
+      "moves": 58,
       "maxRevives": 2,
-      "reviveMode": "clearCells",
-      "reviveValue": 2,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
       "board": [
         [
+          null,
           {
             "level": 1
           },
@@ -1100,12 +1069,7 @@
           },
           null,
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          }
+          null
         ],
         [
           null,
@@ -1116,29 +1080,19 @@
           null
         ],
         [
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
           null,
           null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          }
+          null,
+          null,
+          null,
+          null
         ],
         [
           null,
           null,
+          null,
           {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
+            "level": 3
           },
           null,
           null
@@ -1152,77 +1106,59 @@
           null
         ],
         [
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
           null,
           null,
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          }
+          null,
+          null,
+          null,
+          null
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 4,
+          "level": 5,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.15
     },
     {
       "id": 16,
-      "moves": 16,
+      "moves": 50,
       "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 2
-          },
+          null,
+          null,
+          null,
           null,
           null,
           null
         ],
         [
-          {
-            "level": 1
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 1
-          },
+          null,
+          null,
+          null,
           null,
           null,
           null
         ],
         [
-          {
-            "level": 2
-          },
+          null,
           {
             "level": 1
           },
           {
-            "level": 2
+            "level": 1
           },
           null,
-          null,
+          {
+            "level": 2
+          },
           null
         ],
         [
@@ -1238,12 +1174,8 @@
           null,
           null,
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          }
+          null,
+          null
         ],
         [
           null,
@@ -1257,47 +1189,25 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 4,
-          "count": 1
+          "level": 5,
+          "count": 2
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.18
     },
     {
       "id": 17,
-      "moves": 18,
+      "moves": 52,
       "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
           null,
-          null
-        ],
-        [
-          {
-            "level": 1
-          },
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          },
-          {
-            "level": 1
-          },
+          null,
+          null,
+          null,
           null,
           null
         ],
@@ -1306,11 +1216,11 @@
           {
             "level": 2
           },
+          null,
           {
             "level": 2
           },
           null,
-          null,
           null
         ],
         [
@@ -1323,8 +1233,12 @@
         ],
         [
           null,
-          null,
-          null,
+          {
+            "obstacle": true
+          },
+          {
+            "obstacle": true
+          },
           null,
           null,
           null
@@ -1337,9 +1251,15 @@
           {
             "level": 1
           },
-          {
-            "level": 1
-          }
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ],
       "goals": [
@@ -1348,16 +1268,30 @@
           "level": 5,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.18
     },
     {
       "id": 18,
-      "moves": 20,
+      "moves": 60,
       "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 8,
       "board": [
         [
+          {
+            "level": 1
+          },
+          {
+            "level": 1
+          },
+          null,
+          null,
+          null,
+          null
+        ],
+        [
           null,
           null,
           null,
@@ -1367,135 +1301,59 @@
         ],
         [
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
+          null,
+          null,
+          null,
+          null,
           null
         ],
         [
           null,
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
+          null,
+          null,
+          null,
+          null,
           null
         ],
         [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
           null,
           null,
           {
             "level": 3
-          },
-          {
-            "level": 3
-          },
-          null,
-          null
-        ],
-        [
-          {
-            "level": 1
-          },
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          {
-            "level": 1
-          },
-          null,
-          null,
-          null,
-          null,
-          null
+          }
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
-          "level": 5,
+          "level": 6,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.2
     },
     {
       "id": 19,
-      "moves": 18,
+      "moves": 48,
       "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          null,
-          null
-        ],
-        [
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          },
-          null,
-          null
-        ],
-        [
           null,
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          null,
-          null
-        ],
-        [
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
           null,
           null,
           null,
@@ -1506,66 +1364,74 @@
           null,
           null,
           null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
           {
-            "level": 4
+            "level": 2
           },
           {
-            "level": 1
-          }
+            "level": 2
+          },
+          null,
+          null
         ],
         [
           null,
           null,
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          }
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ],
       "goals": [
         {
           "type": "reachLevel",
           "level": 5,
-          "count": 1
+          "count": 2
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.22
     },
     {
       "id": 20,
-      "moves": 16,
+      "moves": 45,
       "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 4,
+      "reviveValue": 8,
       "board": [
         [
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          },
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ],
         [
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
+          null,
+          null,
           {
             "level": 1
           },
@@ -1576,15 +1442,9 @@
           null
         ],
         [
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 4
-          },
+          null,
+          null,
+          null,
           null,
           null,
           null
@@ -1593,23 +1453,17 @@
           null,
           null,
           null,
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          },
-          {
-            "level": 1
-          }
+          null,
+          null,
+          null
         ],
         [
           null,
           null,
-          null,
           {
             "level": 1
           },
+          null,
           null,
           null
         ],
@@ -1625,17 +1479,19 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 5,
+          "level": 6,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 2,
+      "spawnLv2Chance": 0.15
     },
     {
       "id": 21,
-      "moves": 20,
-      "maxRevives": 2,
+      "moves": 50,
+      "maxRevives": 1,
       "reviveMode": "addMoves",
-      "reviveValue": 5,
+      "reviveValue": 6,
       "board": [
         [
           null,
@@ -1657,10 +1513,10 @@
           null,
           null,
           {
-            "level": 4
+            "level": 3
           },
           {
-            "level": 4
+            "level": 3
           },
           null,
           null
@@ -1675,12 +1531,8 @@
         ],
         [
           null,
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
+          null,
+          null,
           null,
           null,
           null
@@ -1697,272 +1549,26 @@
       "goals": [
         {
           "type": "reachLevel",
-          "level": 5,
+          "level": 6,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.2
     },
     {
       "id": 22,
-      "moves": 22,
-      "maxRevives": 2,
-      "reviveMode": "addMoves",
-      "reviveValue": 5,
-      "board": [
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          {
-            "level": 5
-          },
-          {
-            "level": 5
-          },
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          },
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          },
-          null,
-          null,
-          null,
-          null
-        ]
-      ],
-      "goals": [
-        {
-          "type": "reachLevel",
-          "level": 6,
-          "count": 1
-        }
-      ]
-    },
-    {
-      "id": 23,
-      "moves": 24,
-      "maxRevives": 2,
-      "reviveMode": "addMoves",
-      "reviveValue": 5,
-      "board": [
-        [
-          {
-            "level": 4
-          },
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 4
-          }
-        ],
-        [
-          null,
-          null,
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          {
-            "level": 5
-          },
-          {
-            "level": 5
-          },
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          },
-          null,
-          null
-        ]
-      ],
-      "goals": [
-        {
-          "type": "reachLevel",
-          "level": 6,
-          "count": 1
-        }
-      ]
-    },
-    {
-      "id": 24,
-      "moves": 24,
-      "maxRevives": 1,
-      "reviveMode": "addMoves",
-      "reviveValue": 5,
-      "board": [
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          {
-            "level": 6
-          },
-          {
-            "level": 6
-          },
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          {
-            "level": 4
-          },
-          {
-            "level": 4
-          },
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 3
-          },
-          {
-            "level": 3
-          }
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          {
-            "level": 2
-          },
-          {
-            "level": 2
-          }
-        ]
-      ],
-      "goals": [
-        {
-          "type": "reachLevel",
-          "level": 7,
-          "count": 1
-        }
-      ]
-    },
-    {
-      "id": 25,
-      "moves": 28,
+      "moves": 55,
       "maxRevives": 1,
       "reviveMode": "clearCells",
       "reviveValue": 2,
       "board": [
         [
           {
-            "level": 5
+            "level": 2
           },
           {
-            "level": 5
-          },
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          {
-            "level": 4
-          },
-          {
-            "level": 4
+            "level": 2
           },
           null,
           null,
@@ -1974,36 +1580,34 @@
           null,
           null,
           null,
-          {
-            "level": 6
-          },
-          {
-            "level": 6
-          }
-        ],
-        [
-          {
-            "obstacle": true
-          },
-          {
-            "obstacle": true
-          },
           null,
-          null,
-          {
-            "obstacle": true
-          },
           null
         ],
         [
           null,
           null,
           {
-            "level": 3
+            "obstacle": true
           },
           {
-            "level": 3
+            "obstacle": true
           },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           null,
           null
         ],
@@ -2023,10 +1627,230 @@
       "goals": [
         {
           "type": "reachLevel",
+          "level": 6,
+          "count": 1
+        }
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.22
+    },
+    {
+      "id": 23,
+      "moves": 52,
+      "maxRevives": 1,
+      "reviveMode": "addMoves",
+      "reviveValue": 6,
+      "board": [
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          {
+            "level": 4
+          },
+          {
+            "level": 4
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "goals": [
+        {
+          "type": "reachLevel",
+          "level": 6,
+          "count": 1
+        }
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.25
+    },
+    {
+      "id": 24,
+      "moves": 58,
+      "maxRevives": 1,
+      "reviveMode": "addMoves",
+      "reviveValue": 10,
+      "board": [
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          {
+            "level": 3
+          },
+          {
+            "level": 3
+          },
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          {
+            "level": 2
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "goals": [
+        {
+          "type": "reachLevel",
           "level": 7,
           "count": 1
         }
-      ]
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.25
+    },
+    {
+      "id": 25,
+      "moves": 60,
+      "maxRevives": 1,
+      "reviveMode": "addMoves",
+      "reviveValue": 10,
+      "board": [
+        [
+          null,
+          null,
+          null,
+          {
+            "obstacle": true
+          },
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          {
+            "level": 4
+          },
+          {
+            "level": 4
+          },
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "obstacle": true
+          },
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          {
+            "level": 3
+          },
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "goals": [
+        {
+          "type": "reachLevel",
+          "level": 7,
+          "count": 1
+        }
+      ],
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.28
     }
   ]
 }

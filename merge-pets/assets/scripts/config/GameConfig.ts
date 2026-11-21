@@ -18,4 +18,9 @@ export const GameConfig = {
 
   BOARD_SIZE: 6 as const,
   MAX_PET_LEVEL: 8 as const,
+
+  /** 默认每次操作后刷子数量（关卡可覆盖） */
+  DEFAULT_SPAWN_PER_PLAY: 1,
+  /** 刷出 Lv2 的默认概率 */
+  DEFAULT_SPAWN_LV2_CHANCE: 0.12,
 };

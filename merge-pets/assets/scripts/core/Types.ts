@@ -21,6 +21,10 @@ export type LevelDef = {
   reviveValue: number;
   board: Cell[][];
   goals: Goal[];
+  /** 每次成功操作后刷几只；0=不刷（教程） */
+  spawnPerPlay?: number;
+  /** 刷子时出现 Lv2 的概率 0～1 */
+  spawnLv2Chance?: number;
 };
 
 export type ProgressData = {

@@ -37,9 +37,13 @@ export class Board {
   private reviveUsed = 0;
   private readonly def: LevelDef;
   private obstaclesCleared = 0;
+  private readonly rng: () => number;
+  /** 最近一次刷子位置，供 UI 高亮 */
+  lastSpawn: Pos | null = null;
 
-  constructor(def: LevelDef) {
+  constructor(def: LevelDef, rng: () => number = Math.random) {
     this.def = def;
+    this.rng = rng;
     this.movesTotal = def.moves;
     this.movesLeft = def.moves;
     this.cells = def.board.map((row) => row.map(cloneCell));
@@ -235,17 +239,57 @@ export class Board {
     return { ok: true, kind: 'move', path };
   }
 
-  /** 一笔拖到位：合成或经空格移动，成功整次只扣 1 步 */
+  /** 一笔拖到位：合成或经空格移动，成功整次只扣 1 步；未过关则刷子 */
   tryPlay(r1: number, c1: number, r2: number, c2: number): PlayResult {
     if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
     if (r1 === r2 && c1 === c2) return { ok: false, reason: 'illegal' };
 
+    this.lastSpawn = null;
+    let result: PlayResult;
     const mergePath = this.findMergePath(r1, c1, r2, c2);
-    if (mergePath) return this.tryMerge(r1, c1, r2, c2);
+    if (mergePath) result = this.tryMerge(r1, c1, r2, c2);
+    else if (this.cells[r2][c2] === null) result = this.tryMove(r1, c1, r2, c2);
+    else return { ok: false, reason: 'illegal' };
 
-    if (this.cells[r2][c2] === null) return this.tryMove(r1, c1, r2, c2);
+    if (result.ok && !this.isWon()) {
+      this.spawnAfterPlay();
+    }
+    return result;
+  }
 
-    return { ok: false, reason: 'illegal' };
+  private emptyCells(): Pos[] {
+    const out: Pos[] = [];
+    const n = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (this.cells[r][c] === null) out.push({ r, c });
+      }
+    }
+    return out;
+  }
+
+  private spawnLevel(): PetLevel {
+    const chance =
+      this.def.spawnLv2Chance ?? GameConfig.DEFAULT_SPAWN_LV2_CHANCE;
+    if (chance > 0 && this.rng() < chance) return 2;
+    return 1;
+  }
+
+  /** 操作成功后往空格刷低阶萌宠，制造堵盘压力 */
+  spawnAfterPlay(): Pos | null {
+    const count =
+      this.def.spawnPerPlay ?? GameConfig.DEFAULT_SPAWN_PER_PLAY;
+    if (count <= 0) return null;
+    let last: Pos | null = null;
+    for (let i = 0; i < count; i++) {
+      const empties = this.emptyCells();
+      if (!empties.length) break;
+      const pick = empties[Math.floor(this.rng() * empties.length)];
+      this.cells[pick.r][pick.c] = { level: this.spawnLevel() };
+      last = pick;
+    }
+    this.lastSpawn = last;
+    return last;
   }
 
   private goalsMet(): boolean {

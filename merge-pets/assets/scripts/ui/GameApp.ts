@@ -134,7 +134,8 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
-    this.makeLabel('一笔拖到空格或同阶', 0, 140, 24, new Color(200, 200, 200));
+    this.makeLabel('合成/移动后会刷出新棋子', 0, 150, 22, new Color(200, 200, 200));
+    this.makeLabel('别让棋盘堵死', 0, 110, 22, new Color(255, 180, 120));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -351,7 +352,6 @@ export class GameApp extends Component {
       return;
     }
 
-    // 先落子再短动画，避免按下后调度异常
     const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
     this.clearDragGhost();
     this.paintBoard();
@@ -416,11 +416,13 @@ export class GameApp extends Component {
   private paintBoard() {
     if (!this.board) return;
     const size = GameConfig.BOARD_SIZE;
+    const spawn = this.board.lastSpawn;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const cell = this.board.getCell(r, c);
         const n = this.cellNodes[r][c];
         const dragging = this.dragFrom?.r === r && this.dragFrom?.c === c;
+        const justSpawned = spawn && spawn.r === r && spawn.c === c;
         const op = n.getComponent(UIOpacity);
         if (op) op.opacity = dragging ? 90 : 255;
         const side = n._side ?? this.cellSize - 12;
@@ -430,7 +432,7 @@ export class GameApp extends Component {
             side,
             side,
             this.cellFill(cell),
-            dragging ? Color.WHITE : EMPTY_STROKE,
+            justSpawned ? new Color(255, 240, 120) : dragging ? Color.WHITE : EMPTY_STROKE,
             12,
           );
         }

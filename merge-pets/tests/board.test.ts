@@ -15,6 +15,8 @@ function baseDef(over: Partial<LevelDef> & { board: Cell[][] }): LevelDef {
     reviveMode: 'addMoves',
     reviveValue: 3,
     goals: [{ type: 'reachLevel', level: 3, count: 1 }],
+    spawnPerPlay: 0,
+    spawnLv2Chance: 0,
     ...over,
   };
 }
@@ -164,6 +166,55 @@ describe('Board', () => {
     assert.equal(b.getCell(0, 0), null);
     assert.equal(b.getMovesLeft(), 1);
     assert.equal(b.isWon(), true);
+  });
+
+  it('spawns a pet into empty after successful play', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    board[0][1] = { level: 1 };
+    let i = 0;
+    const seq = [0, 0.99]; // pick first empty, always Lv1
+    const b = new Board(
+      baseDef({
+        board,
+        spawnPerPlay: 1,
+        spawnLv2Chance: 0,
+        goals: [{ type: 'reachLevel', level: 8, count: 1 }],
+      }),
+      () => seq[Math.min(i++, seq.length - 1)],
+    );
+    const beforeEmpty = 36 - 2;
+    b.tryPlay(0, 0, 0, 1);
+    // merge frees one then spawn fills one → pet count 2 (Lv2 + spawn Lv1)
+    assert.ok(b.lastSpawn);
+    assert.deepEqual(b.getCell(0, 1), { level: 2 });
+    let pets = 0;
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cell = b.getCell(r, c);
+        if (cell && 'level' in cell) pets++;
+      }
+    }
+    assert.equal(pets, 2);
+    assert.equal(beforeEmpty, 34);
+  });
+
+  it('does not spawn when already won', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 2 };
+    board[0][1] = { level: 2 };
+    const b = new Board(
+      baseDef({
+        board,
+        spawnPerPlay: 1,
+        goals: [{ type: 'reachLevel', level: 3, count: 1 }],
+      }),
+      () => 0,
+    );
+    b.tryPlay(0, 0, 0, 1);
+    assert.equal(b.isWon(), true);
+    assert.equal(b.lastSpawn, null);
+    assert.deepEqual(b.getCell(0, 1), { level: 3 });
   });
 
   it('applyRevive addMoves increases moves and respects max', () => {
