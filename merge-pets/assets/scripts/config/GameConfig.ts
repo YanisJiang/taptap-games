@@ -1,7 +1,19 @@
 /** 全局可调开关与频控（玩法不直接读 SDK） */
 export const GameConfig = {
-  /** 开发默认关广告，走 FakeAdGate */
-  ADS_ENABLED: false,
+  /** 展示名（与 Dirichlet 媒体名一致） */
+  APP_DISPLAY_NAME: '形合',
+
+  /** true 走 NativeAdGate（Dirichlet）；无 SDK/密钥时自动回落 */
+  ADS_ENABLED: true,
+
+  /** true：真机走 Tap 登录 + 合规实名；编辑器/非 Android 自动 skipped */
+  TAP_AUTH_ENABLED: true,
+
+  /** Dirichlet 媒体（非密钥；密钥见 resources/config/ad-secrets.json，已 gitignore） */
+  TAPAD_MEDIA_ID: 1195104,
+  TAPAD_MEDIA_NAME: '形合',
+  TAPAD_REWARDED_SPACE_ID: 1078096,
+  TAPAD_INTERSTITIAL_SPACE_ID: 1078097,
 
   /** 音效总开关（无 BGM） */
   SOUND_ENABLED: true,

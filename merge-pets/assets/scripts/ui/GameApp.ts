@@ -19,7 +19,13 @@ import {
 } from 'cc';
 import { AudioBus } from '../core/AudioBus';
 import { Board } from '../core/Board';
-import { createAdGate, IAdGate } from '../core/AdGate';
+import {
+  createAdGate,
+  hasPrivacyConsent,
+  IAdGate,
+  setPrivacyConsent,
+} from '../core/AdGate';
+import { ensureTapAuth, type AuthResult } from '../core/TapAuth';
 import { buildDailyLevel, describeDaily } from '../core/DailyLevel';
 import { getCuratedCount, getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { PetAssets } from '../core/PetAssets';
@@ -105,8 +111,149 @@ export class GameApp extends Component {
     AudioBus.attach(this.node);
     this.loadLevelsThen(() => {
       PetAssets.preload(() => {
-        AudioBus.preload(() => this.showMenu());
+        AudioBus.preload(() => this.bootAfterPrivacy());
       });
+    });
+  }
+
+  /** 首次隐私：同意可播广告；稍后再说不永久关广告，点激励时再问 */
+  private bootAfterPrivacy() {
+    if (hasPrivacyConsent()) {
+      this.bootAfterAuth();
+      return;
+    }
+    this.screen = 'menu';
+    this.clearRoot();
+    this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 280, 48, Color.WHITE);
+    this.makeLabel('隐私与广告说明', 0, 200, 28, new Color(200, 220, 255));
+    this.makeLabel(
+      '为提供游戏与广告服务，需联网。同意后可展示激励/插屏广告。\n稍后再说仍可试玩；领取广告奖励时会再询问。',
+      0,
+      80,
+      20,
+      new Color(200, 200, 210),
+    );
+    this.makeButton(
+      '同意并继续',
+      0,
+      -40,
+      () => {
+        setPrivacyConsent(true);
+        this.bootAfterAuth();
+      },
+      UI_PALETTE.primary,
+      260,
+      64,
+    );
+    this.makeButton(
+      '稍后再说',
+      0,
+      -120,
+      () => {
+        setPrivacyConsent(false);
+        this.bootAfterAuth();
+      },
+      UI_PALETTE.muted,
+      260,
+      56,
+    );
+  }
+
+  /** Tap 登录 + 合规通过后再进主菜单（非真机 / 关开关则跳过） */
+  private bootAfterAuth() {
+    this.screen = 'menu';
+    this.clearRoot();
+    this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 120, 40, Color.WHITE);
+    this.makeLabel('正在进行实名认证…', 0, 20, 24, new Color(200, 220, 255));
+    ensureTapAuth((r) => {
+      if (r === 'ok' || r === 'skipped') {
+        this.showMenu();
+        return;
+      }
+      this.showAuthGate(r);
+    });
+  }
+
+  private showAuthGate(reason: AuthResult) {
+    this.screen = 'menu';
+    this.clearRoot();
+    this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 220, 40, Color.WHITE);
+    const tip =
+      reason === 'cancelled'
+        ? '需完成 Tap 登录与实名才能进入'
+        : reason === 'restricted'
+          ? '当前账号受防沉迷限制，暂不可玩'
+          : '实名认证失败，请检查网络或后台配置后重试';
+    this.makeLabel(tip, 0, 80, 22, new Color(255, 200, 160));
+    this.makeButton(
+      '重新认证',
+      0,
+      -40,
+      () => this.bootAfterAuth(),
+      UI_PALETTE.primary,
+      260,
+      64,
+    );
+  }
+
+  /** 激励广告前确保隐私同意；未同意则弹短窗 */
+  private requestRewardedAd(): Promise<'completed' | 'skipped' | 'failed'> {
+    if (hasPrivacyConsent()) return this.adGate.showRewarded();
+    return new Promise((resolve) => {
+      const layer = new Node('PrivacyAdPrompt');
+      layer.layer = this.root.layer;
+      this.root.addChild(layer);
+      const bg = layer.addComponent(Graphics);
+      bg.fillColor = new Color(20, 24, 36, 230);
+      bg.rect(-360, -640, 720, 1280);
+      bg.fill();
+      const mk = (text: string, y: number, size: number, color: Color) => {
+        const n = new Node('t');
+        n.layer = layer.layer;
+        layer.addChild(n);
+        n.setPosition(0, y, 0);
+        const lab = n.addComponent(Label);
+        lab.string = text;
+        lab.fontSize = size;
+        lab.color = color;
+        lab.horizontalAlign = Label.HorizontalAlign.CENTER;
+        lab.overflow = Label.Overflow.RESIZE_HEIGHT;
+        n.addComponent(UITransform).setContentSize(600, size * 3);
+      };
+      mk('看广告领奖励需先同意隐私与广告说明', 80, 24, Color.WHITE);
+      mk('同意后才会请求广告；可继续游戏但不领广告奖励', 20, 18, new Color(180, 190, 210));
+      const addBtn = (title: string, y: number, color: Color, fn: () => void) => {
+        const n = new Node(title);
+        n.layer = layer.layer;
+        layer.addChild(n);
+        n.setPosition(0, y, 0);
+        const ui = n.addComponent(UITransform);
+        ui.setContentSize(260, 56);
+        const g = n.addComponent(Graphics);
+        g.fillColor = color;
+        g.roundRect(-130, -28, 260, 56, 12);
+        g.fill();
+        const labN = new Node('l');
+        labN.layer = layer.layer;
+        n.addChild(labN);
+        const lab = labN.addComponent(Label);
+        lab.string = title;
+        lab.fontSize = 22;
+        lab.color = Color.WHITE;
+        lab.horizontalAlign = Label.HorizontalAlign.CENTER;
+        labN.addComponent(UITransform).setContentSize(240, 40);
+        n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
+          e.propagationStopped = true;
+          AudioBus.play('click');
+          layer.destroy();
+          fn();
+        });
+      };
+      addBtn('同意并看广告', -60, UI_PALETTE.primary, () => {
+        setPrivacyConsent(true);
+        void this.adGate.showRewarded().then(resolve);
+      });
+      addBtn('先不了', -140, UI_PALETTE.muted, () => resolve('skipped'));
     });
   }
 
@@ -184,7 +331,7 @@ export class GameApp extends Component {
     this.clearRoot();
     const daily = ensureDailyChallenge();
     const meta = describeDaily(daily.date);
-    this.makeLabel('合萌宠', 0, 300, 56, Color.WHITE);
+    this.makeLabel('形合', 0, 300, 56, Color.WHITE);
     this.makeLabel(
       `糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}  ·  图鉴 ${countAlbumUnlocked()}/8`,
       0,
@@ -253,7 +400,7 @@ export class GameApp extends Component {
   private showAlbum() {
     this.screen = 'album';
     this.clearRoot();
-    this.makeLabel('萌宠图鉴', 0, 560, 40, Color.WHITE);
+    this.makeLabel('形鉴', 0, 560, 40, Color.WHITE);
     this.makeLabel(
       `已收录 ${countAlbumUnlocked()}/8  ·  糖果 ${getCandy()}`,
       0,
@@ -368,7 +515,7 @@ export class GameApp extends Component {
   }
 
   private async onAlbumAdUnlock() {
-    const rAd = await this.adGate.showRewarded();
+    const rAd = await this.requestRewardedAd();
     if (rAd !== 'completed') {
       this.toast('未看完，无解锁');
       return;
@@ -544,9 +691,9 @@ export class GameApp extends Component {
       this.toast('本关广告求助已用');
       return;
     }
-    const r = await this.adGate.showRewarded();
+    const r = await this.requestRewardedAd();
     if (r !== 'completed') {
-      this.toast('未看完，无加步');
+      this.toast(r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无加步');
       return;
     }
     if (!this.board.applyHelpMoves(GameConfig.HELP_AD_MOVES).ok) return;
@@ -576,7 +723,7 @@ export class GameApp extends Component {
     }
     const result = this.board.clearLowestPets(GameConfig.CANDY_CLEAR_COUNT);
     if (!result.ok || result.cleared <= 0) {
-      this.toast('没有可清的萌宠');
+      this.toast('没有可清的棋子');
       return;
     }
     spendCandy(GameConfig.CANDY_COST_CLEAR);
@@ -1054,9 +1201,9 @@ export class GameApp extends Component {
           this.toast('本关已加成');
           return;
         }
-        const r = await this.adGate.showRewarded();
+        const r = await this.requestRewardedAd();
         if (r !== 'completed') {
-          this.toast('未看完，无加成');
+          this.toast(r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无加成');
           return;
         }
         addCandy(extra);
@@ -1068,9 +1215,9 @@ export class GameApp extends Component {
     const daily = getDailyChallenge();
     if (this.dailyMode && daily.cleared && !daily.adClaimed) {
       this.makeButton(`广告再领每日(+${GameConfig.DAILY_AD_CANDY})`, 0, btnY, async () => {
-        const r = await this.adGate.showRewarded();
+        const r = await this.requestRewardedAd();
         if (r !== 'completed') {
-          this.toast('未看完，无每日加成');
+          this.toast(r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无每日加成');
           return;
         }
         const claim = claimDailyAdReward();
@@ -1116,9 +1263,15 @@ export class GameApp extends Component {
     const left = level.maxRevives - board.getReviveUsed();
     if (left > 0) {
       this.makeButton(`看广告复活(${left})`, 0, 40, async () => {
-        const r = await this.adGate.showRewarded();
+        const r = await this.requestRewardedAd();
         if (r !== 'completed') {
-          this.makeLabel('未看完，无奖励', 0, -200, 22, new Color(255, 180, 80));
+          this.makeLabel(
+            r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无奖励',
+            0,
+            -200,
+            22,
+            new Color(255, 180, 80),
+          );
           return;
         }
         if (!board.applyRevive().ok) return;

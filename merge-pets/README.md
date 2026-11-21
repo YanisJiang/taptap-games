@@ -1,6 +1,6 @@
-# 合萌宠（merge-pets）
+# 形合（merge-pets）
 
-Cocos Creator **3.8.8** · Android + TapTap 短关卡合成。
+Cocos Creator **3.8.8** · Android + TapTap Maker 短关卡合成（几何棋子）。
 
 - Spec：`docs/superpowers/specs/2026-11-21-merge-pets-design.md`
 - Plan：`docs/superpowers/plans/2026-11-21-merge-pets.md`
@@ -9,8 +9,8 @@ Cocos Creator **3.8.8** · Android + TapTap 短关卡合成。
 
 | 字段 | 当前值 | 本机实际写入处 |
 |------|--------|----------------|
-| `versionName` | **1.0.3** | `native/engine/android/app/build.gradle`（目录被 `.gitignore`，改完需本地保留） |
-| `versionCode` | **4** | 同上；每次试玩/提审包建议 +1，便于覆盖安装 |
+| `versionName` | **1.1.0** | `native/engine/android/app/build.gradle` |
+| `versionCode` | **5** | 同上；每次试玩/提审包建议 +1，便于覆盖安装 |
 
 打完包可用：
 
@@ -43,7 +43,13 @@ npx tsx --test tests/board.test.ts tests/progress.test.ts
 
 包名占位：`GameConfig.ANDROID_PACKAGE` = `com.taptapgames.mergepets`。
 
-真广告待定点：**TapADN / 穿山甲择一**，必须挂在 `NativeAdGate` 后，玩法层禁止直调 SDK。
+真广告走 **Dirichlet 标准 SDK**（原 TapADN），只改 `NativeAdGate` + `TapAdBridge`；玩法层禁止直调 SDK。
+
+1. 后台建媒体/推广位后，复制 `assets/resources/config/ad-secrets.example.json` → `ad-secrets.json`，填入 `mediaKey` / `tapClientId` / `tapClientToken`（该文件已 gitignore）
+2. 将官方 `dirichlet_ad_*.aar` 放入 `native/engine/android/app/libs/`（见该目录 README）
+3. `GameConfig.ADS_ENABLED = true`；开局可「稍后再说」，点激励时再要隐私同意后才 init 广告
+4. `GameConfig.TAP_AUTH_ENABLED = true`：真机走 Tap 登录 + 合规实名（开发者中心已开登录/暂无版号）；编辑器自动跳过
+5. 资质过审前只能测「测试」媒体/广告位；正式变现需改为正式并开启开关
 
 ## Android 构建
 
