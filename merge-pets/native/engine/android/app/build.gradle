@@ -21,8 +21,8 @@ android {
         applicationId APPLICATION_ID
         minSdkVersion PROP_MIN_SDK_VERSION
         targetSdkVersion PROP_TARGET_SDK_VERSION
-        versionCode 26
-        versionName "1.3.1"
+        versionCode 27
+        versionName "1.3.2"
 
         // 桌面名；避免 Creator 把 proj/res 写回 merge-pets
         resValue "string", "app_name", "形合"

@@ -120,7 +120,7 @@ export const FeedbackJuice = {
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
     op.opacity = 0;
-    const tipY = GameConfig.BATTLE_TIP_Y;
+    const tipY = GameConfig.BATTLE_COMBO_Y;
     n.setPosition(0, tipY, 0);
     n.setScale(0.55, 0.55, 1);
     this._overlay.addChild(n);
@@ -134,7 +134,7 @@ export const FeedbackJuice = {
       .to(0.12, { scale: new Vec3(pop, pop, 1) }, { easing: 'backOut' })
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .delay(hold)
-      .to(0.2, { scale: new Vec3(1.06, 1.06, 1), position: new Vec3(0, tipY - 40, 0) }, { easing: 'sineIn' })
+      .to(0.2, { scale: new Vec3(1.06, 1.06, 1), position: new Vec3(0, tipY + 40, 0) }, { easing: 'sineIn' })
       .call(() => {
         if (n.isValid) n.destroy();
       })

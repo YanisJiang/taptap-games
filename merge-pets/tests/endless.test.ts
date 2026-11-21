@@ -24,6 +24,44 @@ function endlessDef(over: Partial<LevelDef> & { board: Cell[][] }): LevelDef {
   };
 }
 
+/** 成功操作一步：优先邻格移动，否则尝试任意合法合成 */
+function moveOnce(b: Board, step: number): void {
+  const dirs = [
+    { r: 0, c: 1 },
+    { r: 1, c: 0 },
+    { r: 0, c: -1 },
+    { r: -1, c: 0 },
+  ];
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const cell = b.getCell(r, c);
+      if (!cell || !('level' in cell)) continue;
+      for (const d of dirs) {
+        const tr = r + d.r;
+        const tc = c + d.c;
+        if (tr < 0 || tr >= 6 || tc < 0 || tc >= 6) continue;
+        if (b.getCell(tr, tc) !== null) continue;
+        const res = b.tryPlay(r, c, tr, tc);
+        if (res.ok) return;
+      }
+    }
+  }
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const cell = b.getCell(r, c);
+      if (!cell || !('level' in cell)) continue;
+      for (let r2 = 0; r2 < 6; r2++) {
+        for (let c2 = 0; c2 < 6; c2++) {
+          if (r === r2 && c === c2) continue;
+          const res = b.tryPlay(r, c, r2, c2);
+          if (res.ok) return;
+        }
+      }
+    }
+  }
+  assert.fail(`no legal play at step ${step}`);
+}
+
 describe('calcEndlessCandy', () => {
   it('returns 0 when moves below min', () => {
     assert.equal(calcEndlessCandy(9999, GameConfig.ENDLESS_CANDY_MIN_MOVES - 1), 0);
@@ -89,47 +127,122 @@ describe('endless Board', () => {
     assert.equal(b.isLost(), true);
   });
 
-  it('toggles spawn 1->2 after every 10 plays', () => {
+  it('cycles spawn 1→2 after NORMAL hold plays', () => {
     const board = emptyBoard();
-    board[0][0] = { level: 1 };
+    board[5][0] = { level: 5 };
     const b = new Board(endlessDef({ board, spawnPerPlay: 1, spawnLv2Chance: 0 }));
     assert.equal(b.getSpawnPerPlay(), 1);
-    for (let i = 0; i < 10; i++) {
-      let pr = -1;
-      let pc = -1;
+    const hold = GameConfig.ENDLESS_SPAWN_HOLD_NORMAL;
+    for (let i = 0; i < hold - 1; i++) {
+      moveOnce(b, i);
+      assert.equal(b.getSpawnPerPlay(), 1);
+    }
+    moveOnce(b, hold - 1);
+    assert.equal(b.getSpawnPerPlay(), 2);
+  });
+
+  it('cycles spawn 2→-1 after NORMAL hold plays', () => {
+    const board = emptyBoard();
+    board[5][0] = { level: 5 };
+    const b = new Board(endlessDef({ board, spawnPerPlay: 2, spawnLv2Chance: 0 }));
+    const hold = GameConfig.ENDLESS_SPAWN_HOLD_NORMAL;
+    for (let i = 0; i < hold - 1; i++) {
+      moveOnce(b, i);
+      assert.equal(b.getSpawnPerPlay(), 2);
+    }
+    moveOnce(b, hold - 1);
+    assert.equal(b.getSpawnPerPlay(), -1);
+  });
+
+  it('spawn -1 does not clear when only one pet left', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    board[5][0] = { level: 5 };
+    const b = new Board(endlessDef({ board, spawnPerPlay: -1, spawnLv2Chance: 0 }), () => 0);
+    // 先清掉唯一 Lv1，盘上剩 Lv5
+    assert.equal(b.tryPlay(5, 0, 5, 1).ok, true);
+    assert.equal(b.getCell(0, 0), null);
+    assert.ok(b.getCell(5, 1) && 'level' in (b.getCell(5, 1) as object));
+    // 再操作：仅剩 1 只，-1 不得再删
+    assert.equal(b.tryPlay(5, 1, 5, 0).ok, true);
+    assert.ok(b.getCell(5, 0) && 'level' in (b.getCell(5, 0) as object));
+    let pets = 0;
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cell = b.getCell(r, c);
+        if (cell && 'level' in cell) pets++;
+      }
+    }
+    assert.equal(pets, 1);
+  });
+
+  it('spawn -1 clears one random lowest pet and holds 5 plays', () => {
+    const board = emptyBoard();
+    // 角落堆 Lv1 供清除；右侧留一只 Lv5 来回走，避免无棋可动
+    for (let c = 0; c < 5; c++) board[0][c] = { level: 1 };
+    board[5][0] = { level: 5 };
+    board[5][1] = null;
+    const rng = () => 0;
+    const b = new Board(endlessDef({ board, spawnPerPlay: -1, spawnLv2Chance: 0 }), rng);
+    const countLv1 = () => {
+      let n = 0;
+      for (let c = 0; c < 5; c++) {
+        const cell = b.getCell(0, c);
+        if (cell && 'level' in cell && cell.level === 1) n++;
+      }
+      return n;
+    };
+    assert.equal(countLv1(), 5);
+    assert.equal(b.tryPlay(5, 0, 5, 1).ok, true);
+    assert.equal(countLv1(), 4);
+    assert.equal(b.getSpawnPerPlay(), -1);
+    // 已 1 步（棋在 5,1）；再 3 步仍 -1；第 5 步切到 0
+    // 路径：1→0，0→1，1→0，再 0→1
+    const shuttle = [
+      [1, 0],
+      [0, 1],
+      [1, 0],
+      [0, 1],
+    ] as const;
+    for (let i = 0; i < 3; i++) {
+      const [fromC, toC] = shuttle[i];
+      assert.equal(b.tryPlay(5, fromC, 5, toC).ok, true, `shuttle ${i}`);
+      assert.equal(b.getSpawnPerPlay(), -1);
+    }
+    assert.equal(b.tryPlay(5, shuttle[3][0], 5, shuttle[3][1]).ok, true);
+    assert.equal(b.getSpawnPerPlay(), 0);
+    assert.equal(countLv1(), 0);
+  });
+
+  it('spawn 0 does not add pets and advances to 1 after 5 holds', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 2 };
+    board[0][1] = { level: 2 };
+    board[5][0] = { level: 5 };
+    const b = new Board(endlessDef({ board, spawnPerPlay: 0, spawnLv2Chance: 0 }));
+    const countPets = () => {
+      let n = 0;
       for (let r = 0; r < 6; r++) {
         for (let c = 0; c < 6; c++) {
           const cell = b.getCell(r, c);
-          if (cell && 'level' in cell) {
-            pr = r;
-            pc = c;
-            break;
-          }
+          if (cell && 'level' in cell) n++;
         }
-        if (pr >= 0) break;
       }
-      assert.ok(pr >= 0, `need a pet at step ${i}`);
-      const dirs = [
-        { r: 0, c: 1 },
-        { r: 1, c: 0 },
-        { r: 0, c: -1 },
-        { r: -1, c: 0 },
-      ];
-      let moved = false;
-      for (const d of dirs) {
-        const tr = pr + d.r;
-        const tc = pc + d.c;
-        if (tr < 0 || tr >= 6 || tc < 0 || tc >= 6) continue;
-        if (b.getCell(tr, tc) !== null) continue;
-        const r = b.tryPlay(pr, pc, tr, tc);
-        assert.equal(r.ok, true, `move fail at ${i}`);
-        moved = true;
-        break;
-      }
-      assert.ok(moved, `no empty neighbor at ${i}`);
+      return n;
+    };
+    const before = countPets();
+    assert.equal(b.tryPlay(0, 0, 0, 1).ok, true);
+    assert.equal(countPets(), before - 1);
+    assert.equal(b.getSpawnPerPlay(), 0);
+    // 已 1；再 3 仍 0；第 5 步 → 1
+    for (let i = 0; i < 3; i++) {
+      const fromC = i % 2 === 0 ? 0 : 1;
+      const toC = i % 2 === 0 ? 1 : 0;
+      assert.equal(b.tryPlay(5, fromC, 5, toC).ok, true);
+      assert.equal(b.getSpawnPerPlay(), 0);
     }
-    assert.equal(b.getMovesUsed(), 10);
-    assert.equal(b.getSpawnPerPlay(), 2);
+    assert.equal(b.tryPlay(5, 1, 5, 0).ok, true);
+    assert.equal(b.getSpawnPerPlay(), 1);
   });
 
   it('buildEndlessLevel marks endless and spawn 1', () => {

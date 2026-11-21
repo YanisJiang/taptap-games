@@ -41,8 +41,12 @@ export const GameConfig = {
   /** 前 N 关不播插屏 */
   INTERSTITIAL_SKIP_FIRST_LEVELS: 3,
 
-  /** 无尽：每成功行动这么多次，刷子数在 1↔2 切换 */
-  ENDLESS_SPAWN_TOGGLE_MOVES: 10,
+  /**
+   * 无尽刷档留存（成功操作次数）。
+   * 轮换：1→2→-1→0→1…；-1/0 用 HOLD_SPECIAL，1/2 用 HOLD_NORMAL。
+   */
+  ENDLESS_SPAWN_HOLD_NORMAL: 10,
+  ENDLESS_SPAWN_HOLD_SPECIAL: 5,
   /** 无尽：步数低于此值结算糖果为 0 */
   ENDLESS_CANDY_MIN_MOVES: 50,
   /** 无尽：积分→糖 分母 */
@@ -64,6 +68,8 @@ export const GameConfig = {
    * 棋盘中心约 -40、半高约 302，盘底约 -342；取更低避免压格子/挡 Banner 中线。
    */
   BATTLE_TIP_Y: -400,
+  /** 连击横幅 Y：棋盘上方（盘顶约 +262） */
+  BATTLE_COMBO_Y: 300,
 
   BOARD_SIZE: 6 as const,
   MAX_PET_LEVEL: 8 as const,

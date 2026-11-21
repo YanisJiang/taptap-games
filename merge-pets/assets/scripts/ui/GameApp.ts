@@ -1323,9 +1323,14 @@ export class GameApp extends Component {
       }
     }
     if (this.board.lastSpawn) {
-      AudioBus.play('spawn', 0.7);
-      const sn = this.cellNodes[this.board.lastSpawn.r]?.[this.board.lastSpawn.c];
-      if (sn) FeedbackJuice.onSpawn(sn);
+      const sp = this.board.lastSpawn;
+      const spawned = this.board.getCell(sp.r, sp.c);
+      // 仅真刷子播出生特效；无尽 -1 清格也会写 lastSpawn，跳过
+      if (spawned && 'level' in spawned) {
+        AudioBus.play('spawn', 0.7);
+        const sn = this.cellNodes[sp.r]?.[sp.c];
+        if (sn) FeedbackJuice.onSpawn(sn);
+      }
     }
     this.refreshHud();
     this.checkEnd();

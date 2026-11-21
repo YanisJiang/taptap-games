@@ -50,6 +50,8 @@ export class Board {
   private combo = 0;
   private movesUsed = 0;
   private spawnPerPlay: number;
+  /** 无尽：当前刷档剩余成功操作次数（含本档已开始） */
+  private endlessSpawnHoldLeft = 0;
   /** 无尽：空位不足以完成本次刷子 */
   private spawnBlocked = false;
   /** 最近一次刷子位置，供 UI 高亮 */
@@ -63,8 +65,26 @@ export class Board {
     this.movesTotal = def.moves;
     this.movesLeft = def.moves;
     this.spawnPerPlay = def.spawnPerPlay ?? GameConfig.DEFAULT_SPAWN_PER_PLAY;
+    if (def.endless) {
+      this.endlessSpawnHoldLeft = Board.endlessHoldFor(this.spawnPerPlay);
+    }
     this.cells = def.board.map((row) => row.map(cloneCell));
     this.assertSize();
+  }
+
+  /** 无尽刷档留存步数：1/2→NORMAL，-1/0→SPECIAL */
+  private static endlessHoldFor(mode: number): number {
+    return mode <= 0
+      ? GameConfig.ENDLESS_SPAWN_HOLD_SPECIAL
+      : GameConfig.ENDLESS_SPAWN_HOLD_NORMAL;
+  }
+
+  /** 无尽刷档下一档：1→2→-1→0→1… */
+  private static nextEndlessSpawn(mode: number): number {
+    if (mode === 1) return 2;
+    if (mode === 2) return -1;
+    if (mode === -1) return 0;
+    return 1;
   }
 
   getScore(): number {
@@ -359,10 +379,13 @@ export class Board {
   }
 
   private maybeToggleEndlessSpawn(): void {
-    const every = GameConfig.ENDLESS_SPAWN_TOGGLE_MOVES;
-    if (every <= 0) return;
-    if (this.movesUsed % every !== 0) return;
-    this.spawnPerPlay = this.spawnPerPlay === 1 ? 2 : 1;
+    if (this.endlessSpawnHoldLeft <= 0) {
+      this.endlessSpawnHoldLeft = Board.endlessHoldFor(this.spawnPerPlay);
+    }
+    this.endlessSpawnHoldLeft -= 1;
+    if (this.endlessSpawnHoldLeft > 0) return;
+    this.spawnPerPlay = Board.nextEndlessSpawn(this.spawnPerPlay);
+    this.endlessSpawnHoldLeft = Board.endlessHoldFor(this.spawnPerPlay);
   }
 
   private applyScore(result: PlayResult) {
@@ -399,10 +422,18 @@ export class Board {
     return 1;
   }
 
-  /** 操作成功后往空格刷低阶萌宠，制造堵盘压力 */
+  /** 操作成功后：刷子 / 无尽 -1 清最低 / 0 不刷 */
   spawnAfterPlay(): Pos | null {
     const count = this.spawnPerPlay;
-    if (count <= 0) return null;
+    if (count === -1) {
+      const cleared = this.clearRandomLowestPet();
+      this.lastSpawn = cleared;
+      return cleared;
+    }
+    if (count <= 0) {
+      this.lastSpawn = null;
+      return null;
+    }
     const empties0 = this.emptyCells();
     if (this.def.endless && empties0.length < count) {
       // 空位不足以完成本次刷新 → 堵死结束（不部分刷）
@@ -420,6 +451,25 @@ export class Board {
     }
     this.lastSpawn = last;
     return last;
+  }
+
+  /** 无尽 -1：在最低等级棋子中随机清 1 只；仅剩 1 只时不删 */
+  private clearRandomLowestPet(): Pos | null {
+    const pets: { r: number; c: number; level: number }[] = [];
+    const n = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cell = this.cells[r][c];
+        if (isPet(cell)) pets.push({ r, c, level: cell.level });
+      }
+    }
+    if (pets.length <= 1) return null;
+    let minLv = pets[0].level;
+    for (const p of pets) if (p.level < minLv) minLv = p.level;
+    const lowest = pets.filter((p) => p.level === minLv);
+    const pick = lowest[Math.floor(this.rng() * lowest.length)];
+    this.cells[pick.r][pick.c] = null;
+    return { r: pick.r, c: pick.c };
   }
 
   private goalsMet(): boolean {
