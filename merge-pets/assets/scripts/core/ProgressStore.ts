@@ -256,6 +256,17 @@ export function markInterstitialShown(nowMs = Date.now()): void {
   save(data);
 }
 
+const DRAG_TUT_KEY = 'xinghe_drag_tut_v1';
+
+/** 第1关拖拽教程是否已看过（本机一次） */
+export function hasDragTutorialDone(): boolean {
+  return storage.getItem(DRAG_TUT_KEY) === '1';
+}
+
+export function setDragTutorialDone(): void {
+  storage.setItem(DRAG_TUT_KEY, '1');
+}
+
 export function isAlbumUnlocked(level: PetLevel): boolean {
   return !!loadProgress().album[String(level)];
 }

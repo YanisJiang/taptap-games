@@ -28,6 +28,8 @@ export type LevelDef = {
   spawnLv2Chance?: number;
   /** 章末门神关（每 5 关） */
   boss?: boolean;
+  /** 无尽：8+8 消散、刷子可切换、空位不足即堵死 */
+  endless?: boolean;
 };
 
 export type ProgressData = {

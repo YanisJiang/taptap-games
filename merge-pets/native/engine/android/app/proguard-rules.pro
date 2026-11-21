@@ -20,11 +20,14 @@
 -keep public class com.cocos.** { *; }
 -dontwarn com.cocos.**
 
-# TapSDK
+# TapSDK / Dirichlet
 -keep class com.taptap.sdk.** { *; }
 -dontwarn com.taptap.sdk.**
+-keep class com.tapsdk.tapad.** { *; }
+-dontwarn com.tapsdk.tapad.**
 -keep class com.cocos.game.TapAuthBridge { *; }
 -keep class com.cocos.game.TapAdBridge { *; }
+-dontwarn kotlin.jvm.internal.SourceDebugExtension
 
 # Proguard Apache HTTP for release
 -keep class org.apache.http.** { *; }

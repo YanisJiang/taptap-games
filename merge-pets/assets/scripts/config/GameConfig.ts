@@ -23,6 +23,8 @@ export const GameConfig = {
   TAPAD_MEDIA_NAME: '形合',
   TAPAD_REWARDED_SPACE_ID: 1078096,
   TAPAD_INTERSTITIAL_SPACE_ID: 1078097,
+  /** 对局底栏 Banner */
+  TAPAD_BANNER_SPACE_ID: 1078108,
 
   /** 音效总开关（无 BGM） */
   SOUND_ENABLED: true,
@@ -39,12 +41,29 @@ export const GameConfig = {
   /** 前 N 关不播插屏 */
   INTERSTITIAL_SKIP_FIRST_LEVELS: 3,
 
+  /** 无尽：每成功行动这么多次，刷子数在 1↔2 切换 */
+  ENDLESS_SPAWN_TOGGLE_MOVES: 10,
+  /** 无尽：步数低于此值结算糖果为 0 */
+  ENDLESS_CANDY_MIN_MOVES: 50,
+  /** 无尽：积分→糖 分母 */
+  ENDLESS_CANDY_SCORE_DIV: 100,
+  /** 无尽：超出基础步后，每多少步 +1 糖 */
+  ENDLESS_CANDY_MOVE_STEP: 10,
+  /** 无尽：8+8 消散基础分（再 × combo） */
+  ENDLESS_BURST_SCORE: 80,
+
   /** Android 包名占位 */
   ANDROID_PACKAGE: 'com.taptapgames.mergepets',
 
   /** 手机竖屏设计分辨率 */
   DESIGN_WIDTH: 720,
   DESIGN_HEIGHT: 1280,
+
+  /**
+   * 局内文字提示 Y（根节点坐标）。
+   * 棋盘中心约 -40、半高约 302，盘底约 -342；取更低避免压格子/挡 Banner 中线。
+   */
+  BATTLE_TIP_Y: -400,
 
   BOARD_SIZE: 6 as const,
   MAX_PET_LEVEL: 8 as const,

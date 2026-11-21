@@ -10,6 +10,7 @@ import {
   tween,
 } from 'cc';
 import { AudioBus } from '../core/AudioBus';
+import { GameConfig } from '../config/GameConfig';
 import { BODY as ALBUM_TINT } from './PetDraw';
 
 export type MergeJuiceInput = {
@@ -50,6 +51,7 @@ export type AlbumUnlockInput = {
 export const FeedbackJuice = {
   _host: null as Node | null,
   _overlay: null as Node | null,
+  _dragTut: null as Node | null,
 
   attach(host: Node): void {
     this._host = host;
@@ -118,7 +120,8 @@ export const FeedbackJuice = {
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
     op.opacity = 0;
-    n.setPosition(0, 180, 0);
+    const tipY = GameConfig.BATTLE_TIP_Y;
+    n.setPosition(0, tipY, 0);
     n.setScale(0.55, 0.55, 1);
     this._overlay.addChild(n);
 
@@ -131,7 +134,7 @@ export const FeedbackJuice = {
       .to(0.12, { scale: new Vec3(pop, pop, 1) }, { easing: 'backOut' })
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .delay(hold)
-      .to(0.2, { scale: new Vec3(1.06, 1.06, 1), position: new Vec3(0, 240, 0) }, { easing: 'sineIn' })
+      .to(0.2, { scale: new Vec3(1.06, 1.06, 1), position: new Vec3(0, tipY - 40, 0) }, { easing: 'sineIn' })
       .call(() => {
         if (n.isValid) n.destroy();
       })
@@ -213,7 +216,8 @@ export const FeedbackJuice = {
     let op = card.getComponent(UIOpacity);
     if (!op) op = card.addComponent(UIOpacity);
     op.opacity = 0;
-    card.setPosition(0, 120, 0);
+    const tipY = GameConfig.BATTLE_TIP_Y;
+    card.setPosition(0, tipY, 0);
     card.setScale(0.85, 0.85, 1);
     this._overlay.addChild(card);
 
@@ -224,7 +228,7 @@ export const FeedbackJuice = {
       .to(0.14, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'backOut' })
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .delay(hold)
-      .to(0.18, { scale: new Vec3(0.96, 0.96, 1), position: new Vec3(0, 160, 0) }, { easing: 'sineIn' })
+      .to(0.18, { scale: new Vec3(0.96, 0.96, 1), position: new Vec3(0, tipY - 40, 0) }, { easing: 'sineIn' })
       .call(() => {
         if (card.isValid) card.destroy();
         finish();
@@ -444,7 +448,8 @@ export const FeedbackJuice = {
       let op = card.getComponent(UIOpacity);
       if (!op) op = card.addComponent(UIOpacity);
       op.opacity = 0;
-      card.setPosition(0, 80, 0);
+      const tipY = GameConfig.BATTLE_TIP_Y;
+      card.setPosition(0, tipY, 0);
       card.setScale(0.7, 0.7, 1);
       this._overlay.addChild(card);
 
@@ -456,7 +461,7 @@ export const FeedbackJuice = {
         .to(0.14, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
         .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
         .delay(0.85)
-        .to(0.2, { scale: new Vec3(0.95, 0.95, 1), position: new Vec3(0, 120, 0) }, { easing: 'sineIn' })
+        .to(0.2, { scale: new Vec3(0.95, 0.95, 1), position: new Vec3(0, tipY - 40, 0) }, { easing: 'sineIn' })
         .call(() => {
           if (card.isValid) card.destroy();
         })
@@ -698,5 +703,112 @@ export const FeedbackJuice = {
         })
         .start();
     }
+  },
+
+  /** 停掉第1关拖拽教程循环 */
+  stopDragTutorial(): void {
+    const n = this._dragTut;
+    this._dragTut = null;
+    if (n?.isValid) {
+      Tween.stopAllByTarget(n);
+      for (const ch of n.children) {
+        if (ch?.isValid) Tween.stopAllByTarget(ch);
+      }
+      n.destroy();
+    }
+  },
+
+  /**
+   * 第1关拖拽演示：幽灵棋 + 圆点手指 from→to 循环。
+   * 层 hitTest 穿透，不挡真实拖拽；调用 stopDragTutorial / 返回的 stop 结束。
+   */
+  onDragTutorial(input: { from: Vec3; to: Vec3; cellSize?: number }): { stop: () => void } {
+    this.stopDragTutorial();
+    if (!this._overlay?.isValid) {
+      return { stop: () => undefined };
+    }
+    this.bringToFront();
+    const side = Math.max(48, (input.cellSize ?? 96) - 12);
+    const root = new Node('DragTutorial');
+    root.layer = this._overlay.layer;
+    const rootUi = root.addComponent(UITransform);
+    rootUi.setContentSize(720, 1280);
+    rootUi.hitTest = () => false;
+
+    const tip = new Node('Tip');
+    tip.layer = root.layer;
+    const tipUi = tip.addComponent(UITransform);
+    tipUi.setContentSize(400, 36);
+    tipUi.hitTest = () => false;
+    const tipLb = tip.addComponent(Label);
+    tipLb.string = '拖到一起合成';
+    tipLb.fontSize = 24;
+    tipLb.color = new Color(255, 235, 160);
+    tipLb.horizontalAlign = Label.HorizontalAlign.CENTER;
+    tip.setPosition(0, GameConfig.BATTLE_TIP_Y, 0);
+    root.addChild(tip);
+
+    const ghost = new Node('GhostPet');
+    ghost.layer = root.layer;
+    const ghostUi = ghost.addComponent(UITransform);
+    ghostUi.setContentSize(side, side);
+    ghostUi.hitTest = () => false;
+    const ghostGfx = ghost.addComponent(Graphics);
+    ghostGfx.fillColor = new Color(255, 170, 90, 200);
+    ghostGfx.circle(0, 0, side * 0.36);
+    ghostGfx.fill();
+    ghostGfx.strokeColor = new Color(255, 220, 140, 230);
+    ghostGfx.lineWidth = 3;
+    ghostGfx.circle(0, 0, side * 0.36);
+    ghostGfx.stroke();
+    let ghostOp = ghost.getComponent(UIOpacity);
+    if (!ghostOp) ghostOp = ghost.addComponent(UIOpacity);
+    ghostOp.opacity = 210;
+    ghost.setPosition(input.from.x, input.from.y, 0);
+    root.addChild(ghost);
+
+    const finger = new Node('Finger');
+    finger.layer = root.layer;
+    const fingerUi = finger.addComponent(UITransform);
+    fingerUi.setContentSize(36, 36);
+    fingerUi.hitTest = () => false;
+    const fingerGfx = finger.addComponent(Graphics);
+    fingerGfx.fillColor = new Color(255, 255, 255, 230);
+    fingerGfx.circle(0, 0, 14);
+    fingerGfx.fill();
+    fingerGfx.fillColor = new Color(80, 140, 255, 220);
+    fingerGfx.circle(0, 0, 7);
+    fingerGfx.fill();
+    finger.setPosition(input.from.x + 18, input.from.y - 22, 0);
+    root.addChild(finger);
+
+    this._overlay.addChild(root);
+    this._dragTut = root;
+
+    const dur = 1.15;
+    const pause = 0.35;
+    const loop = () => {
+      if (!root.isValid || this._dragTut !== root) return;
+      ghost.setPosition(input.from.x, input.from.y, 0);
+      finger.setPosition(input.from.x + 18, input.from.y - 22, 0);
+      Tween.stopAllByTarget(ghost);
+      Tween.stopAllByTarget(finger);
+      tween(ghost)
+        .to(dur, { position: new Vec3(input.to.x, input.to.y, 0) }, { easing: 'sineInOut' })
+        .delay(pause)
+        .call(() => loop())
+        .start();
+      tween(finger)
+        .to(
+          dur,
+          { position: new Vec3(input.to.x + 18, input.to.y - 22, 0) },
+          { easing: 'sineInOut' },
+        )
+        .delay(pause)
+        .start();
+    };
+    loop();
+
+    return { stop: () => this.stopDragTutorial() };
   },
 };

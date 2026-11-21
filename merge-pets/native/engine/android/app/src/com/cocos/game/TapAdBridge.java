@@ -1,10 +1,18 @@
 package com.cocos.game;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -27,11 +35,106 @@ public final class TapAdBridge {
     private static volatile String sRewardStatus = "idle";
     /** idle | pending | shown | skipped */
     private static volatile String sInterstitialStatus = "idle";
+    /** idle | pending | shown | failed | hidden */
+    private static volatile String sBannerStatus = "idle";
+    private static Object sBannerAd;
+    private static View sBannerView;
+    private static int sBannerSpaceId = -1;
+
+    /** idle | pending | ok | denied | no_activity */
+    private static volatile String sPermStatus = "idle";
+    private static volatile long sPermProbeAtMs = 0L;
+    private static final long PERM_PENDING_MAX_MS = 25000L;
 
     private TapAdBridge() {}
 
     private static Activity activity() {
         return AppActivity.getActivity();
+    }
+
+    private static boolean hasRuntimePerm(Context ctx, String perm) {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        return ctx.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** 启动门硬门槛：电话状态 + 粗定位均已授权才算 ok */
+    private static boolean adRuntimePermsOk(Context ctx) {
+        return hasRuntimePerm(ctx, Manifest.permission.READ_PHONE_STATE)
+                && hasRuntimePerm(ctx, Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+
+    /** 触发 SDK 权限申请 + 读安装列表（OEM 应用列表弹窗） */
+    private static void requestAdPermsOnUi(Activity act) {
+        try {
+            Class<?> managerClz = Class.forName("com.tapsdk.tapad.TapAdManager");
+            Object manager = managerClz.getMethod("get").invoke(null);
+            try {
+                Method req2 = managerClz.getMethod(
+                        "requestPermissionIfNecessary", Context.class, boolean.class);
+                req2.invoke(manager, act, true);
+            } catch (NoSuchMethodException e) {
+                Method req1 = managerClz.getMethod("requestPermissionIfNecessary", Context.class);
+                req1.invoke(manager, act);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "requestPermissionIfNecessary", t);
+        }
+        try {
+            act.getPackageManager().getInstalledApplications(0);
+        } catch (Throwable t) {
+            Log.w(TAG, "getInstalledApplications", t);
+        }
+    }
+
+    /**
+     * 启动时主动申请广告相关权限；立即 pending/ok；用 {@link #pollAdPermissions()} 取结果。
+     */
+    public static String probeAdPermissions() {
+        Activity act = activity();
+        if (act == null) {
+            sPermStatus = "no_activity";
+            return "no_activity";
+        }
+        if (adRuntimePermsOk(act)) {
+            sPermStatus = "ok";
+            return "ok";
+        }
+        sPermStatus = "pending";
+        sPermProbeAtMs = System.currentTimeMillis();
+        act.runOnUiThread(() -> {
+            try {
+                requestAdPermsOnUi(act);
+            } catch (Throwable t) {
+                Log.e(TAG, "probeAdPermissions", t);
+                sPermStatus = "denied";
+            }
+        });
+        return "pending";
+    }
+
+    /** ok | denied | pending | no_activity */
+    public static String pollAdPermissions() {
+        Activity act = activity();
+        if (act == null) {
+            sPermStatus = "no_activity";
+            return "no_activity";
+        }
+        if (adRuntimePermsOk(act)) {
+            sPermStatus = "ok";
+            return "ok";
+        }
+        if ("pending".equals(sPermStatus)) {
+            if (System.currentTimeMillis() - sPermProbeAtMs > PERM_PENDING_MAX_MS) {
+                sPermStatus = "denied";
+                return "denied";
+            }
+            return "pending";
+        }
+        if ("ok".equals(sPermStatus)) {
+            // 曾 ok 但运行时已撤销
+            sPermStatus = "denied";
+        }
+        return sPermStatus == null || "idle".equals(sPermStatus) ? "denied" : sPermStatus;
     }
 
     public static String initSdk(String mediaId, String mediaName, String mediaKey) {
@@ -58,7 +161,8 @@ public final class TapAdBridge {
             builder = cfgBuilderClz.getMethod("withMediaId", long.class).invoke(builder, mid);
             builder = cfgBuilderClz.getMethod("withMediaName", String.class).invoke(builder, mediaName);
             builder = cfgBuilderClz.getMethod("withMediaKey", String.class).invoke(builder, mediaKey);
-            builder = cfgBuilderClz.getMethod("enableDebug", boolean.class).invoke(builder, true);
+            // 发行包关闭广告 SDK debug 日志
+            builder = cfgBuilderClz.getMethod("enableDebug", boolean.class).invoke(builder, false);
             Object config = cfgBuilderClz.getMethod("build").invoke(builder);
 
             Class<?> sdkClz = Class.forName("com.tapsdk.tapad.TapAdSdk");
@@ -78,8 +182,7 @@ public final class TapAdBridge {
                         throw new IllegalStateException("createAdNative returned null");
                     }
                     try {
-                        Method reqPerm = managerClz.getMethod("requestPermissionIfNecessary", Context.class);
-                        reqPerm.invoke(manager, act);
+                        requestAdPermsOnUi(act);
                     } catch (Throwable ignored) {
                         /* optional */
                     }
@@ -184,6 +287,182 @@ public final class TapAdBridge {
     public static String pollInterstitial() {
         String st = sInterstitialStatus;
         return st == null ? "idle" : st;
+    }
+
+    /** 对局底栏 Banner：立即 pending；成功后 shown */
+    public static String showBanner(int spaceId) {
+        if (!sInited || sTapAdNative == null) {
+            sBannerStatus = "failed";
+            return "failed";
+        }
+        Activity act = activity();
+        if (act == null) {
+            sBannerStatus = "failed";
+            return "failed";
+        }
+        if ("shown".equals(sBannerStatus) && sBannerSpaceId == spaceId && sBannerView != null) {
+            return "shown";
+        }
+        if ("pending".equals(sBannerStatus)) {
+            return "pending";
+        }
+        sBannerStatus = "pending";
+        sBannerSpaceId = spaceId;
+        act.runOnUiThread(() -> {
+            try {
+                detachBannerView(act);
+                loadAndShowBanner(act, spaceId);
+            } catch (Throwable t) {
+                Log.e(TAG, "showBanner", t);
+                sLastError = t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
+                sBannerStatus = "failed";
+            }
+        });
+        return "pending";
+    }
+
+    public static String pollBanner() {
+        String st = sBannerStatus;
+        return st == null ? "idle" : st;
+    }
+
+    public static String hideBanner() {
+        Activity act = activity();
+        if (act == null) {
+            sBannerStatus = "hidden";
+            return "hidden";
+        }
+        act.runOnUiThread(() -> {
+            try {
+                detachBannerView(act);
+            } catch (Throwable t) {
+                Log.e(TAG, "hideBanner", t);
+            }
+            sBannerStatus = "hidden";
+        });
+        return "hidden";
+    }
+
+    private static void detachBannerView(Activity act) {
+        if (sBannerView != null) {
+            try {
+                ViewGroup parent = (ViewGroup) sBannerView.getParent();
+                if (parent != null) parent.removeView(sBannerView);
+            } catch (Throwable ignored) {
+                /* ignore */
+            }
+            sBannerView = null;
+        }
+        if (sBannerAd != null) {
+            try {
+                sBannerAd.getClass().getMethod("dispose").invoke(sBannerAd);
+            } catch (Throwable ignored) {
+                /* ignore */
+            }
+            sBannerAd = null;
+        }
+    }
+
+    private static void loadAndShowBanner(Activity act, int spaceId) throws Exception {
+        Class<?> reqBuilderClz = Class.forName("com.tapsdk.tapad.AdRequest$Builder");
+        Object reqBuilder = reqBuilderClz.getDeclaredConstructor().newInstance();
+        reqBuilder = reqBuilderClz.getMethod("withSpaceId", long.class).invoke(reqBuilder, (long) spaceId);
+        DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        int wDp = Math.max(320, Math.round(dm.widthPixels / dm.density));
+        int hDp = 50;
+        try {
+            reqBuilder = reqBuilderClz
+                    .getMethod("withExpressViewAcceptedSize", int.class, int.class)
+                    .invoke(reqBuilder, wDp, hDp);
+        } catch (Throwable ignored) {
+            /* optional */
+        }
+        Object request = reqBuilderClz.getMethod("build").invoke(reqBuilder);
+
+        Class<?> listenerClz = Class.forName("com.tapsdk.tapad.TapAdNative$BannerAdListener");
+        Object listener = Proxy.newProxyInstance(
+                listenerClz.getClassLoader(),
+                new Class<?>[] {listenerClz},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("onError".equals(name)) {
+                        Object code = args != null && args.length > 0 ? args[0] : "?";
+                        Object msg = args != null && args.length > 1 ? args[1] : "";
+                        Log.w(TAG, "banner onError code=" + code + " msg=" + msg);
+                        sLastError = "banner:" + code + ":" + msg;
+                        sBannerStatus = "failed";
+                    } else if ("onBannerAdLoad".equals(name)) {
+                        Object ad = args != null && args.length > 0 ? args[0] : null;
+                        if (ad == null) {
+                            sBannerStatus = "failed";
+                            return defaultValue(method.getReturnType());
+                        }
+                        try {
+                            attachBannerAd(act, ad);
+                            sBannerAd = ad;
+                            sBannerStatus = "shown";
+                            Log.i(TAG, "banner shown spaceId=" + spaceId);
+                        } catch (Throwable t) {
+                            Log.e(TAG, "attach banner", t);
+                            sLastError = t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
+                            sBannerStatus = "failed";
+                        }
+                    }
+                    return defaultValue(method.getReturnType());
+                });
+
+        Method load = sTapAdNative.getClass().getMethod(
+                "loadBannerAd",
+                Class.forName("com.tapsdk.tapad.AdRequest"),
+                listenerClz);
+        load.invoke(sTapAdNative, request, listener);
+
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if ("pending".equals(sBannerStatus)) {
+                Log.w(TAG, "banner load timeout");
+                sLastError = "banner_timeout";
+                sBannerStatus = "failed";
+            }
+        }, 15000);
+    }
+
+    private static void attachBannerAd(Activity act, Object ad) throws Exception {
+        Class<?> iClz = Class.forName("com.tapsdk.tapad.TapBannerAd$BannerInteractionListener");
+        Object iListener = Proxy.newProxyInstance(
+                iClz.getClassLoader(),
+                new Class<?>[] {iClz},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("onAdClose".equals(name)) {
+                        act.runOnUiThread(() -> {
+                            detachBannerView(act);
+                            sBannerStatus = "hidden";
+                        });
+                    }
+                    return defaultValue(method.getReturnType());
+                });
+        ad.getClass()
+                .getMethod("setBannerInteractionListener", iClz)
+                .invoke(ad, iListener);
+
+        Object viewObj = ad.getClass().getMethod("getBannerView").invoke(ad);
+        if (!(viewObj instanceof View)) {
+            throw new IllegalStateException("getBannerView null");
+        }
+        View bannerView = (View) viewObj;
+        ViewGroup content = act.findViewById(android.R.id.content);
+        if (content == null) {
+            throw new IllegalStateException("no content view");
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        if (bannerView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) bannerView.getParent()).removeView(bannerView);
+        }
+        content.addView(bannerView, lp);
+        sBannerView = bannerView;
     }
 
     private static void loadAndShowReward(Activity act, int spaceId) throws Exception {

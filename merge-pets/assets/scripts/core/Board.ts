@@ -3,7 +3,14 @@ import { GameConfig } from '../config/GameConfig';
 
 export type Pos = { r: number; c: number };
 
-export type MergeOk = { ok: true; kind: 'merge'; newLevel: PetLevel; path: Pos[] };
+export type MergeOk = {
+  ok: true;
+  kind: 'merge';
+  newLevel: PetLevel;
+  path: Pos[];
+  /** 无尽 8+8：两格清空，不升阶 */
+  burst?: boolean;
+};
 export type MoveOk = { ok: true; kind: 'move'; path: Pos[] };
 export type PlayFail = { ok: false; reason: string };
 export type MergeResult = MergeOk | PlayFail;
@@ -41,6 +48,10 @@ export class Board {
   private readonly rng: () => number;
   private score = 0;
   private combo = 0;
+  private movesUsed = 0;
+  private spawnPerPlay: number;
+  /** 无尽：空位不足以完成本次刷子 */
+  private spawnBlocked = false;
   /** 最近一次刷子位置，供 UI 高亮 */
   lastSpawn: Pos | null = null;
   /** 本步得分，供 UI 飘字 */
@@ -51,6 +62,7 @@ export class Board {
     this.rng = rng;
     this.movesTotal = def.moves;
     this.movesLeft = def.moves;
+    this.spawnPerPlay = def.spawnPerPlay ?? GameConfig.DEFAULT_SPAWN_PER_PLAY;
     this.cells = def.board.map((row) => row.map(cloneCell));
     this.assertSize();
   }
@@ -61,6 +73,26 @@ export class Board {
 
   getCombo(): number {
     return this.combo;
+  }
+
+  getMovesUsed(): number {
+    return this.movesUsed;
+  }
+
+  getSpawnPerPlay(): number {
+    return this.spawnPerPlay;
+  }
+
+  isEndless(): boolean {
+    return !!this.def.endless;
+  }
+
+  isSpawnBlocked(): boolean {
+    return this.spawnBlocked;
+  }
+
+  private allowMaxMerge(): boolean {
+    return !!this.def.endless;
   }
 
   private assertSize(): void {
@@ -228,7 +260,7 @@ export class Board {
     const b = this.cells[r2][c2];
     if (!isPet(a) || !isPet(b)) return false;
     if (a.level !== b.level) return false;
-    if (a.level >= GameConfig.MAX_PET_LEVEL) return false;
+    if (a.level >= GameConfig.MAX_PET_LEVEL && !this.allowMaxMerge()) return false;
     return true;
   }
 
@@ -247,7 +279,8 @@ export class Board {
     const a = this.cells[r1][c1];
     const b = this.cells[r2][c2];
     if (!isPet(a) || !isPet(b)) return null;
-    if (a.level !== b.level || a.level >= GameConfig.MAX_PET_LEVEL) return null;
+    if (a.level !== b.level) return null;
+    if (a.level >= GameConfig.MAX_PET_LEVEL && !this.allowMaxMerge()) return null;
     if (r1 === r2 && c1 === c2) return null;
 
     if (this.isOrthoAdjacent(r1, c1, r2, c2)) {
@@ -274,8 +307,20 @@ export class Board {
     const path = this.findMergePath(r1, c1, r2, c2);
     if (!path) return { ok: false, reason: 'illegal' };
     const a = this.cells[r1][c1] as { level: PetLevel };
-    const newLevel = (a.level + 1) as PetLevel;
+    const burst = a.level >= GameConfig.MAX_PET_LEVEL && this.allowMaxMerge();
     this.cells[r1][c1] = null;
+    if (burst) {
+      this.cells[r2][c2] = null;
+      this.movesLeft -= 1;
+      return {
+        ok: true,
+        kind: 'merge',
+        newLevel: GameConfig.MAX_PET_LEVEL,
+        path,
+        burst: true,
+      };
+    }
+    const newLevel = (a.level + 1) as PetLevel;
     this.cells[r2][c2] = { level: newLevel };
     this.movesLeft -= 1;
     return { ok: true, kind: 'merge', newLevel, path };
@@ -305,17 +350,30 @@ export class Board {
     else return { ok: false, reason: 'illegal' };
 
     if (result.ok) {
+      this.movesUsed += 1;
       this.applyScore(result);
       if (!this.isWon()) this.spawnAfterPlay();
+      if (this.def.endless) this.maybeToggleEndlessSpawn();
     }
     return result;
+  }
+
+  private maybeToggleEndlessSpawn(): void {
+    const every = GameConfig.ENDLESS_SPAWN_TOGGLE_MOVES;
+    if (every <= 0) return;
+    if (this.movesUsed % every !== 0) return;
+    this.spawnPerPlay = this.spawnPerPlay === 1 ? 2 : 1;
   }
 
   private applyScore(result: PlayResult) {
     if (!result.ok) return;
     if (result.kind === 'merge') {
       this.combo += 1;
-      this.lastScoreGain = 10 * result.newLevel * this.combo;
+      if (result.burst) {
+        this.lastScoreGain = GameConfig.ENDLESS_BURST_SCORE * this.combo;
+      } else {
+        this.lastScoreGain = 10 * result.newLevel * this.combo;
+      }
       this.score += this.lastScoreGain;
     } else {
       this.combo = 0;
@@ -343,9 +401,15 @@ export class Board {
 
   /** 操作成功后往空格刷低阶萌宠，制造堵盘压力 */
   spawnAfterPlay(): Pos | null {
-    const count =
-      this.def.spawnPerPlay ?? GameConfig.DEFAULT_SPAWN_PER_PLAY;
+    const count = this.spawnPerPlay;
     if (count <= 0) return null;
+    const empties0 = this.emptyCells();
+    if (this.def.endless && empties0.length < count) {
+      // 空位不足以完成本次刷新 → 堵死结束（不部分刷）
+      this.spawnBlocked = true;
+      this.lastSpawn = null;
+      return null;
+    }
     let last: Pos | null = null;
     for (let i = 0; i < count; i++) {
       const empties = this.emptyCells();
@@ -411,6 +475,11 @@ export class Board {
 
   isLost(): boolean {
     if (this.isWon()) return false;
+    if (this.def.endless) {
+      if (this.spawnBlocked) return true;
+      if (!this.hasAnyMerge() && !this.hasAnyMove()) return true;
+      return false;
+    }
     if (this.movesLeft <= 0) return true;
     if (!this.hasAnyMerge() && !this.hasAnyMove()) return true;
     return false;

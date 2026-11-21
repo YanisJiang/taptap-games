@@ -8,13 +8,24 @@ export type InterstitialResult = 'shown' | 'skipped';
 export interface IAdGate {
   showRewarded(): Promise<RewardedResult>;
   showInterstitial(levelId: number): Promise<InterstitialResult>;
+  /** 对局底栏 Banner；无隐私/失败时静默 */
+  showBanner(): void;
+  hideBanner(): void;
+  /**
+   * 启动预热：init + 申请广告权限。
+   * done(true)=权限通过；done(false)=拒绝/失败（不可进游戏）。
+   */
+  warmUp(done?: (ok: boolean) => void): void;
 }
 
 const BRIDGE = 'com/cocos/game/TapAdBridge';
 const PRIVACY_KEY = 'xinghe_privacy_ok_v1';
+const AD_PERM_GATE_KEY = 'xinghe_ad_perm_gate_v1';
 const INIT_POLL_MS = 200;
 const INIT_POLL_MAX_MS = 20000;
 const AD_POLL_MS = 250;
+const PERM_POLL_MS = 350;
+const PERM_POLL_MAX_MS = 28000;
 const REWARD_POLL_MAX_MS = 130000;
 const INTERSTITIAL_POLL_MAX_MS = 90000;
 
@@ -42,6 +53,18 @@ export class FakeAdGate implements IAdGate {
     if (!canShowInterstitial(levelId)) return 'skipped';
     markInterstitialShown();
     return 'shown';
+  }
+
+  showBanner(): void {
+    /* Fake：不展示 */
+  }
+
+  hideBanner(): void {
+    /* Fake：无操作 */
+  }
+
+  warmUp(done?: (ok: boolean) => void): void {
+    done?.(true);
   }
 }
 
@@ -245,6 +268,70 @@ export class NativeAdGate implements IAdGate {
       });
     });
   }
+
+  showBanner(): void {
+    if (!hasPrivacyConsent()) return;
+    this.ensureInit((ok) => {
+      if (!ok) return;
+      const r = callBridge(
+        'showBanner',
+        '(I)Ljava/lang/String;',
+        GameConfig.TAPAD_BANNER_SPACE_ID,
+      );
+      console.log('[AdGate] showBanner =>', r);
+    });
+  }
+
+  hideBanner(): void {
+    if (!sys.isNative || sys.os !== sys.OS.ANDROID) return;
+    callBridge('hideBanner', '()Ljava/lang/String;');
+  }
+
+  warmUp(done?: (ok: boolean) => void): void {
+    if (!hasPrivacyConsent()) {
+      setAdError('未同意隐私');
+      done?.(false);
+      return;
+    }
+    this.ensureInit((ok) => {
+      if (!ok) {
+        console.log('[AdGate] warmUp init failed', lastAdError || '');
+        done?.(false);
+        return;
+      }
+      const start = callBridge('probeAdPermissions', '()Ljava/lang/String;');
+      console.log('[AdGate] probeAdPermissions =>', start);
+      if (start === 'ok') {
+        done?.(true);
+        return;
+      }
+      if (start === 'no_activity' || start === 'denied' || start === 'failed') {
+        done?.(false);
+        return;
+      }
+      const t0 = Date.now();
+      const tick = () => {
+        const st = callBridge('pollAdPermissions', '()Ljava/lang/String;');
+        if (st === 'ok') {
+          console.log('[AdGate] pollAdPermissions => ok');
+          done?.(true);
+          return;
+        }
+        if (st === 'denied' || st === 'no_activity') {
+          console.log('[AdGate] pollAdPermissions =>', st);
+          done?.(false);
+          return;
+        }
+        if (Date.now() - t0 > PERM_POLL_MAX_MS) {
+          console.log('[AdGate] pollAdPermissions timeout');
+          done?.(false);
+          return;
+        }
+        setTimeout(tick, PERM_POLL_MS);
+      };
+      setTimeout(tick, PERM_POLL_MS);
+    });
+  }
 }
 
 /** 仅「已同意」为 true；旧版写入的拒绝 `0` 视为未决定，可再问 */
@@ -266,6 +353,26 @@ export function setPrivacyConsent(ok: boolean): void {
   try {
     if (ok) sys.localStorage.setItem(PRIVACY_KEY, '1');
     else sys.localStorage.removeItem(PRIVACY_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 非 Android 真机直接视为已过门（编辑器可进） */
+export function hasAdPermGateDone(): boolean {
+  if (!sys.isNative || sys.os !== sys.OS.ANDROID) return true;
+  try {
+    return sys.localStorage.getItem(AD_PERM_GATE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** 仅权限通过后写 true；拒绝不写 */
+export function setAdPermGateDone(ok: boolean): void {
+  try {
+    if (ok) sys.localStorage.setItem(AD_PERM_GATE_KEY, '1');
+    else sys.localStorage.removeItem(AD_PERM_GATE_KEY);
   } catch {
     /* ignore */
   }

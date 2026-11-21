@@ -26,12 +26,15 @@ import { Board } from '../core/Board';
 import {
   createAdGate,
   getLastAdError,
+  hasAdPermGateDone,
   hasPrivacyConsent,
   IAdGate,
+  setAdPermGateDone,
   setPrivacyConsent,
 } from '../core/AdGate';
 import { ensureTapAuth, type AuthResult } from '../core/TapAuth';
 import { buildDailyLevel, describeDaily } from '../core/DailyLevel';
+import { buildEndlessLevel, calcEndlessCandy } from '../core/EndlessLevel';
 import { getCuratedCount, getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { PetAssets } from '../core/PetAssets';
 import { calcStars } from '../core/StarCalc';
@@ -49,10 +52,12 @@ import {
   getMaxUnlocked,
   getStars,
   getWinStreak,
+  hasDragTutorialDone,
   isAlbumCompleteClaimed,
   isAlbumUnlocked,
   listMissingAlbum,
   saveWin,
+  setDragTutorialDone,
   spendCandy,
   unlockAlbumPet,
   unlockAlbumWithAd,
@@ -95,6 +100,8 @@ export class GameApp extends Component {
   private dragBusy = false;
   /** 开局目标 intro 期间禁止拖棋 */
   private introLock = false;
+  /** 第1关拖拽教程正在循环 */
+  private dragTutActive = false;
   private ghostTarget = new Vec3();
   private screen: Screen = 'menu';
   /** 选关分页（每页 25）；进入选关时对齐到当前解锁关 */
@@ -105,6 +112,9 @@ export class GameApp extends Component {
   /** 是否正在打每日挑战 */
   private dailyMode = false;
   private lastDailyClearGain = 0;
+  /** 无尽模式 */
+  private endlessMode = false;
+  private lastEndlessCandy = 0;
   /** 本关新收录的萌宠等级（结算回放短卡） */
   private runAlbumUnlocks: PetLevel[] = [];
   private cellSize = 96;
@@ -127,7 +137,7 @@ export class GameApp extends Component {
    */
   private bootAfterPrivacy() {
     if (hasPrivacyConsent()) {
-      this.bootAfterAuth();
+      this.bootAdPermGate();
       return;
     }
     this.screen = 'menu';
@@ -135,13 +145,13 @@ export class GameApp extends Component {
     this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 320, 44, Color.WHITE);
     this.makeLabel('用户协议与隐私 / 广告说明', 0, 240, 26, new Color(200, 220, 255));
     this.makeWrapLabel(
-      '为提供游戏服务、账号登录/实名及广告（激励/插屏），需联网并处理相关设备与广告标识信息。\n点击「同意并继续」即表示你已阅读并同意隐私政策，并同意我们向你展示广告。\n若不同意，将无法进入游戏。',
+      '为提供游戏服务、账号登录/实名及广告（激励/插屏/横幅），需联网并处理相关设备与广告标识信息；同意后将进入权限申请（含应用列表等）。\n点击「同意并继续」即表示你已阅读并同意隐私政策，并同意我们向你展示广告。\n若不同意，将无法进入游戏。',
       0,
       80,
       18,
       new Color(200, 200, 210),
       600,
-      220,
+      240,
     );
     this.makeButton(
       '查看隐私政策',
@@ -158,7 +168,7 @@ export class GameApp extends Component {
       -160,
       () => {
         setPrivacyConsent(true);
-        this.bootAfterAuth();
+        this.bootAdPermGate();
       },
       UI_PALETTE.primary,
       260,
@@ -173,6 +183,60 @@ export class GameApp extends Component {
       260,
       56,
     );
+  }
+
+  /**
+   * 广告权限门：必须同意并完成系统权限才能进游戏；拒绝则退出或留在本页。
+   */
+  private bootAdPermGate() {
+    if (hasAdPermGateDone()) {
+      this.bootAfterAuth();
+      return;
+    }
+    this.screen = 'menu';
+    this.clearRoot();
+    this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 300, 40, Color.WHITE);
+    this.makeLabel('广告相关权限', 0, 220, 28, new Color(200, 220, 255));
+    this.makeWrapLabel(
+      '为展示广告，需申请电话状态、大致位置，并可能读取应用列表。\n请在接下来的系统弹窗中选择「允许」。\n若拒绝，将无法进入游戏。',
+      0,
+      60,
+      20,
+      new Color(200, 200, 210),
+      600,
+      200,
+    );
+    this.makeButton(
+      '同意并申请',
+      0,
+      -140,
+      () => this.requestAdPermsAndContinue(),
+      UI_PALETTE.primary,
+      280,
+      64,
+    );
+    this.makeButton(
+      '不同意并退出',
+      0,
+      -230,
+      () => this.exitApp(),
+      UI_PALETTE.muted,
+      280,
+      56,
+    );
+  }
+
+  private requestAdPermsAndContinue() {
+    this.toast('正在申请权限…', new Color(200, 220, 255));
+    this.adGate.warmUp((ok) => {
+      if (!ok) {
+        this.toast('需允许权限才能进入游戏', new Color(255, 180, 120));
+        this.bootAdPermGate();
+        return;
+      }
+      setAdPermGateDone(true);
+      this.bootAfterAuth();
+    });
   }
 
   private exitApp() {
@@ -207,8 +271,9 @@ export class GameApp extends Component {
     }
   }
 
-  /** Tap 登录 + 合规 → 健康忠告 → 主菜单 */
+  /** Tap 登录 + 合规 → 健康忠告 → 主菜单（权限门已通过；此处仅确保 SDK 就绪） */
   private bootAfterAuth() {
+    this.adGate.warmUp();
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 120, 40, Color.WHITE);
@@ -408,6 +473,8 @@ export class GameApp extends Component {
   private clearRoot() {
     this.unscheduleAllCallbacks();
     this.clearDragGhost();
+    this.dragTutActive = false;
+    FeedbackJuice.stopDragTutorial();
     for (const row of this.cellNodes) {
       for (const n of row) {
         if (n?.isValid) Tween.stopAllByTarget(n);
@@ -448,6 +515,8 @@ export class GameApp extends Component {
   }
 
   private showMenu() {
+    this.endlessMode = false;
+    this.dailyMode = false;
     this.screen = 'menu';
     this.clearRoot();
     const daily = ensureDailyChallenge();
@@ -468,23 +537,24 @@ export class GameApp extends Component {
       UI_PALETTE.accent,
     );
     this.makeLabel(meta.blurb, 0, 150, 18, new Color(180, 200, 220));
-    this.makeButton('开始', 0, 50, () => this.openSelect(), UI_PALETTE.primary, 240, 64);
+    this.makeButton('开始', 0, 80, () => this.openSelect(), UI_PALETTE.primary, 240, 64);
+    this.makeButton('无尽', 0, 0, () => this.startEndless(), new Color(90, 70, 160), 240, 64);
     this.makeButton(
       daily.cleared ? '再打今日挑战' : '每日挑战',
       0,
-      -30,
+      -80,
       () => this.startDailyChallenge(),
       UI_PALETTE.daily,
       240,
       64,
     );
-    this.makeButton('图鉴', 0, -110, () => this.showAlbum(), UI_PALETTE.album, 240, 64);
+    this.makeButton('图鉴', 0, -160, () => this.showAlbum(), UI_PALETTE.album, 240, 64);
     if (GameConfig.DEV_CHEATS) {
       const through = GameConfig.DEV_UNLOCK_THROUGH;
       this.makeButton(
         `调试·解锁到${through}`,
         0,
-        -190,
+        -240,
         () => {
           const unlocked = debugUnlockThrough(through);
           this.toast(`已解锁到第 ${unlocked} 关`, new Color(120, 255, 160));
@@ -495,11 +565,13 @@ export class GameApp extends Component {
         56,
       );
     }
+    this.adGate.showBanner();
   }
 
   private startDailyChallenge() {
     const daily = ensureDailyChallenge();
     this.dailyMode = true;
+    this.endlessMode = false;
     this.runAlbumUnlocks = [];
     this.level = buildDailyLevel(daily.date);
     this.board = new Board(this.level);
@@ -516,9 +588,29 @@ export class GameApp extends Component {
       onDone: () => this.showGoalIntro(),
     });
     this.checkEnd();
+    this.adGate.showBanner();
+  }
+
+  private startEndless() {
+    this.dailyMode = false;
+    this.endlessMode = true;
+    this.runAlbumUnlocks = [];
+    this.lastEndlessCandy = 0;
+    this.level = buildEndlessLevel();
+    this.board = new Board(this.level);
+    this.screen = 'battle';
+    this.clearRoot();
+    this.mountBattleChrome();
+    this.buildBoardUi();
+    this.refreshHud();
+    this.introLock = false;
+    this.toast('无尽：8+8 消散得分；空位不够刷子即结束', new Color(200, 180, 255));
+    this.checkEnd();
+    this.adGate.showBanner();
   }
 
   private showAlbum() {
+    this.hideBannerSafe();
     this.screen = 'album';
     this.clearRoot();
     this.makeLabel('形鉴', 0, 560, 40, Color.WHITE);
@@ -659,6 +751,7 @@ export class GameApp extends Component {
   }
 
   private showSelect() {
+    this.hideBannerSafe();
     this.screen = 'select';
     this.clearRoot();
     const pageSize = 25;
@@ -742,7 +835,11 @@ export class GameApp extends Component {
   }
 
   private startBattle(levelId: number) {
+    this.dailyMode = false;
+    this.endlessMode = false;
     this.runAlbumUnlocks = [];
+    this.dragTutActive = false;
+    FeedbackJuice.stopDragTutorial();
     this.level = getLevel(levelId);
     this.board = new Board(this.level);
     this.screen = 'battle';
@@ -752,6 +849,15 @@ export class GameApp extends Component {
     this.refreshHud();
     this.showGoalIntro();
     this.checkEnd();
+    this.adGate.showBanner();
+  }
+
+  private hideBannerSafe() {
+    try {
+      this.adGate.hideBanner();
+    } catch {
+      /* ignore */
+    }
   }
 
   private mountBattleChrome() {
@@ -760,6 +866,10 @@ export class GameApp extends Component {
       250,
       560,
       () => {
+        if (this.endlessMode) {
+          this.settleEndless('abandon');
+          return;
+        }
         breakWinStreak();
         if (this.dailyMode) {
           this.dailyMode = false;
@@ -772,43 +882,45 @@ export class GameApp extends Component {
       140,
       56,
     );
-    this.makeButton(
-      this.board && this.board.getHelpUsed() > 0
-        ? '已广告求助'
-        : `广告+${GameConfig.HELP_AD_MOVES}步`,
-      -250,
-      560,
-      () => {
-        void this.onHelpAd();
-      },
-      new Color(180, 100, 40),
-      168,
-      56,
-    );
-    this.makeButton(
-      `糖+${GameConfig.CANDY_BUY_MOVES}步(${GameConfig.CANDY_COST_MOVES})`,
-      -250,
-      490,
-      () => this.onCandyBuyMoves(),
-      new Color(160, 90, 160),
-      168,
-      52,
-    );
-    this.makeButton(
-      `糖清杂(${GameConfig.CANDY_COST_CLEAR})`,
-      250,
-      490,
-      () => this.onCandyClear(),
-      new Color(160, 90, 160),
-      168,
-      52,
-    );
+    if (!this.endlessMode) {
+      this.makeButton(
+        this.board && this.board.getHelpUsed() > 0
+          ? '已广告求助'
+          : `广告+${GameConfig.HELP_AD_MOVES}步`,
+        -250,
+        560,
+        () => {
+          void this.onHelpAd();
+        },
+        new Color(180, 100, 40),
+        168,
+        56,
+      );
+      this.makeButton(
+        `糖+${GameConfig.CANDY_BUY_MOVES}步(${GameConfig.CANDY_COST_MOVES})`,
+        -250,
+        490,
+        () => this.onCandyBuyMoves(),
+        new Color(160, 90, 160),
+        168,
+        52,
+      );
+      this.makeButton(
+        `糖清杂(${GameConfig.CANDY_COST_CLEAR})`,
+        250,
+        490,
+        () => this.onCandyClear(),
+        new Color(160, 90, 160),
+        168,
+        52,
+      );
+    }
     this.hudLabel = this.makeLabel('', 0, 430, 22, Color.WHITE);
     this.scoreLabel = this.makeLabel('', 0, 395, 24, new Color(255, 230, 120));
   }
 
   private toast(msg: string, color = new Color(255, 180, 80)) {
-    this.makeLabel(msg, 0, -300, 22, color);
+    this.makeLabel(msg, 0, GameConfig.BATTLE_TIP_Y, 22, color);
   }
 
   private async onHelpAd() {
@@ -877,10 +989,12 @@ export class GameApp extends Component {
     const goals = this.formatGoals();
     if (!goals) {
       this.introLock = false;
+      this.maybeStartDragTutorial();
       return;
     }
     this.introLock = true;
-    const label = this.makeLabel(`目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
+    const tipY = GameConfig.BATTLE_TIP_Y;
+    const label = this.makeLabel(`目标 ${goals}`, 0, tipY, 36, new Color(255, 240, 160));
     const n = label.node;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
@@ -888,15 +1002,16 @@ export class GameApp extends Component {
     n.setScale(0.94, 0.94, 1);
     Tween.stopAllByTarget(n);
     Tween.stopAllByTarget(op);
-    // 淡入停稳 → 再上浮淡出，避免弹跳感
+    // 盘下淡入停稳 → 略下移淡出（不穿棋盘）
     tween(op).to(0.28, { opacity: 255 }, { easing: 'sineOut' }).start();
     tween(n)
       .to(0.28, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .delay(0.85)
-      .to(0.7, { position: new Vec3(0, 200, 0) }, { easing: 'sineInOut' })
+      .to(0.7, { position: new Vec3(0, tipY - 36, 0) }, { easing: 'sineInOut' })
       .call(() => {
         if (n.isValid) n.destroy();
         this.introLock = false;
+        this.maybeStartDragTutorial();
       })
       .start();
     tween(op)
@@ -905,12 +1020,42 @@ export class GameApp extends Component {
       .start();
   }
 
+  /** 第1关本机首次：目标 intro 后循环演示 (2,2)→(2,3) */
+  private maybeStartDragTutorial() {
+    if (this.dailyMode || !this.level || this.level.id !== 1) return;
+    if (hasDragTutorialDone() || !this.boardLayer) return;
+    const from = this.cellPosInRoot(2, 2);
+    const to = this.cellPosInRoot(2, 3);
+    this.dragTutActive = true;
+    FeedbackJuice.onDragTutorial({ from, to, cellSize: this.cellSize });
+  }
+
+  private cellPosInRoot(r: number, c: number): Vec3 {
+    const cx = this.boardOriginX + c * this.cellSize;
+    const cy = this.boardOriginY - r * this.cellSize;
+    const bx = this.boardLayer?.position.x ?? 0;
+    const by = this.boardLayer?.position.y ?? -40;
+    return new Vec3(bx + cx, by + cy, 0);
+  }
+
+  /** 玩家一触摸棋盘：停教程并记住已看过 */
+  private dismissDragTutorial() {
+    if (!this.dragTutActive) return;
+    this.dragTutActive = false;
+    FeedbackJuice.stopDragTutorial();
+    setDragTutorialDone();
+  }
+
   private refreshHud() {
     if (!this.board || !this.level || !this.hudLabel) return;
-    const head = this.dailyMode
-      ? describeDaily(ensureDailyChallenge().date).title
-      : `第${this.level.id}关`;
-    this.hudLabel.string = `${head}  步${this.board.getMovesLeft()}  ${this.formatGoals()}`;
+    if (this.endlessMode) {
+      this.hudLabel.string = `无尽  行动${this.board.getMovesUsed()}  刷×${this.board.getSpawnPerPlay()}`;
+    } else {
+      const head = this.dailyMode
+        ? describeDaily(ensureDailyChallenge().date).title
+        : `第${this.level.id}关`;
+      this.hudLabel.string = `${head}  步${this.board.getMovesLeft()}  ${this.formatGoals()}`;
+    }
     if (this.scoreLabel) {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
@@ -1028,6 +1173,7 @@ export class GameApp extends Component {
   }
 
   private onBoardTouchStart(e: EventTouch) {
+    this.dismissDragTutorial();
     if (this.introLock || this.dragBusy || this.dragFrom || !this.board) return;
     const hit = this.hitCellAtUI(e.getUILocation());
     if (!hit) return;
@@ -1153,22 +1299,25 @@ export class GameApp extends Component {
     if (result.kind === 'merge') {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
-      const big = result.newLevel >= 5 || combo >= 4;
+      const big = result.burst || result.newLevel >= 5 || combo >= 4;
       AudioBus.playMergeLayered({ big, combo });
       const pathNodes =
         result.path?.map((p) => this.cellNodes[p.r]?.[p.c]).filter((n): n is CellView => !!n) ??
         [];
-      FeedbackJuice.onMerge({
-        cellNode: this.cellNodes[target.r][target.c],
-        scoreGain: gain,
-        combo,
-        newLevel: result.newLevel,
-        pathNodes,
-        boardLayer: this.boardLayer,
-        hudNode: this.scoreLabel?.node ?? null,
-      });
+      const juiceCell = this.cellNodes[target.r]?.[target.c] ?? pathNodes[pathNodes.length - 1];
+      if (juiceCell) {
+        FeedbackJuice.onMerge({
+          cellNode: juiceCell,
+          scoreGain: gain,
+          combo,
+          newLevel: result.newLevel,
+          pathNodes,
+          boardLayer: this.boardLayer,
+          hudNode: this.scoreLabel?.node ?? null,
+        });
+      }
       if (combo >= 2) FeedbackJuice.onCombo(combo);
-      if (unlockAlbumPet(result.newLevel)) {
+      if (!result.burst && unlockAlbumPet(result.newLevel)) {
         this.runAlbumUnlocks.push(result.newLevel);
         FeedbackJuice.onAlbumUnlock({ level: result.newLevel });
       }
@@ -1248,6 +1397,13 @@ export class GameApp extends Component {
 
   private checkEnd() {
     if (!this.board || !this.level) return;
+    if (this.endlessMode) {
+      if (this.board.isLost()) {
+        AudioBus.play('fail');
+        this.settleEndless(this.board.isSpawnBlocked() ? 'stuck' : 'stuck');
+      }
+      return;
+    }
     if (this.board.isWon()) {
       this.lastStars = calcStars(this.board.getMovesLeft(), this.board.getMovesTotal());
       this.settleBoosted = false;
@@ -1269,7 +1425,60 @@ export class GameApp extends Component {
     }
   }
 
+  /** 无尽结束：堵死或放弃都按积分+行动步发糖 */
+  private settleEndless(reason: 'stuck' | 'abandon') {
+    if (!this.board) return;
+    const score = this.board.getScore();
+    const moves = this.board.getMovesUsed();
+    const gain = calcEndlessCandy(score, moves);
+    this.lastEndlessCandy = gain;
+    if (gain > 0) addCandy(gain);
+    this.hideBannerSafe();
+    this.screen = 'settle';
+    this.clearRoot();
+    const title =
+      reason === 'abandon' ? '无尽结束（放弃）' : '无尽结束（堵死）';
+    this.makeLabel(title, 0, 280, 40, new Color(200, 180, 255));
+    this.makeLabel(`积分 ${score}  ·  行动 ${moves}`, 0, 180, 26, new Color(255, 230, 140));
+    const candyLine =
+      moves < GameConfig.ENDLESS_CANDY_MIN_MOVES
+        ? `行动不足${GameConfig.ENDLESS_CANDY_MIN_MOVES}，无糖果（总${getCandy()}）`
+        : gain > 0
+          ? `糖果 +${gain}（总${getCandy()}）`
+          : `本局无糖果（总${getCandy()}）`;
+    this.makeLabel(candyLine, 0, 110, 22, new Color(255, 200, 120));
+    this.makeLabel(
+      `公式：分/${GameConfig.ENDLESS_CANDY_SCORE_DIV} + (步-${GameConfig.ENDLESS_CANDY_MIN_MOVES})/${GameConfig.ENDLESS_CANDY_MOVE_STEP}`,
+      0,
+      60,
+      16,
+      new Color(160, 170, 190),
+    );
+    this.makeButton(
+      '再来一局',
+      0,
+      -40,
+      () => this.startEndless(),
+      new Color(90, 70, 160),
+      240,
+      64,
+    );
+    this.makeButton(
+      '回主界面',
+      0,
+      -120,
+      () => {
+        this.endlessMode = false;
+        this.showMenu();
+      },
+      UI_PALETTE.muted,
+      240,
+      56,
+    );
+  }
+
   private showSettle() {
+    this.hideBannerSafe();
     this.screen = 'settle';
     const levelId = this.level!.id;
     const settleScore = this.board?.getScore() ?? 0;
@@ -1383,6 +1592,7 @@ export class GameApp extends Component {
   }
 
   private showFail() {
+    this.hideBannerSafe();
     this.screen = 'fail';
     const level = this.level!;
     const board = this.board!;
