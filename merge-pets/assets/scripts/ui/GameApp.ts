@@ -855,8 +855,7 @@ export class GameApp extends Component {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
       const big = result.newLevel >= 5 || combo >= 4;
-      AudioBus.play(big ? 'mergeBig' : 'merge', combo >= 2 ? 1 : 0.9);
-      if (combo >= 2) AudioBus.play('combo', 0.85);
+      AudioBus.playMergeLayered({ big, combo });
       const pathNodes =
         result.path?.map((p) => this.cellNodes[p.r]?.[p.c]).filter((n): n is CellView => !!n) ??
         [];
@@ -867,6 +866,7 @@ export class GameApp extends Component {
         newLevel: result.newLevel,
         pathNodes,
         boardLayer: this.boardLayer,
+        hudNode: this.scoreLabel?.node ?? null,
       });
       if (combo >= 2) FeedbackJuice.onCombo(combo);
       if (unlockAlbumPet(result.newLevel)) {
@@ -960,7 +960,6 @@ export class GameApp extends Component {
       } else {
         this.lastWinCandy = saveWin(this.level.id, this.lastStars);
       }
-      AudioBus.play('win');
       this.showSettle();
       return;
     }

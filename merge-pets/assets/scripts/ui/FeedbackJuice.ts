@@ -18,6 +18,7 @@ export type MergeJuiceInput = {
   newLevel: number;
   pathNodes?: Node[];
   boardLayer?: Node | null;
+  hudNode?: Node | null;
 };
 
 export type WinSettleInput = {
@@ -60,58 +61,69 @@ export const FeedbackJuice = {
 
   onMerge(input: MergeJuiceInput): void {
     this.bringToFront();
-    const { cellNode, scoreGain, combo, newLevel, pathNodes, boardLayer } = input;
+    const { cellNode, scoreGain, combo, newLevel, pathNodes, boardLayer, hudNode } = input;
+    const hot = newLevel >= 5 || combo >= 4;
     if (cellNode?.isValid) {
-      this.punchCell(cellNode, newLevel >= 5 || combo >= 4 ? 1.3 : 1.22);
-      this.sparkRing(cellNode, newLevel >= 5 || combo >= 4);
+      this.punchCell(cellNode, hot ? 1.45 : 1.32);
+      this.sparkRing(cellNode, hot);
+      if (hot) this.sparkRing(cellNode, true, 1.22);
     }
     if (pathNodes?.length) this.flashPath(pathNodes);
     if (scoreGain > 0 && cellNode?.isValid) {
       this.floatScore(cellNode, scoreGain, combo);
     }
-    if ((newLevel >= 5 || combo >= 3) && boardLayer?.isValid) {
-      this.boardNudge(boardLayer);
+    if (boardLayer?.isValid) {
+      this.boardNudge(boardLayer, hot ? 2 : 1);
+    }
+    if (combo >= 2 && hudNode?.isValid) {
+      this.punchHud(hudNode);
     }
   },
 
   onCombo(combo: number): void {
     if (combo < 2 || !this._overlay?.isValid) return;
     this.bringToFront();
-    const big = combo >= 4;
+    const tier = combo >= 8 ? 3 : combo >= 4 ? 2 : 1;
     const n = new Node('ComboBanner');
     n.layer = this._overlay.layer;
     const bannerUi = n.addComponent(UITransform);
-    bannerUi.setContentSize(400, 80);
+    bannerUi.setContentSize(440, 90);
     bannerUi.hitTest = () => false;
     const label = n.addComponent(Label);
     label.string = `连击 x${combo}`;
-    label.fontSize = big ? 52 : 40;
-    label.color = big ? new Color(255, 120, 80) : new Color(255, 220, 100);
+    label.fontSize = tier === 3 ? 64 : tier === 2 ? 52 : 42;
+    label.color =
+      tier === 3
+        ? new Color(255, 90, 50)
+        : tier === 2
+          ? new Color(255, 140, 70)
+          : new Color(255, 220, 100);
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     label.verticalAlign = Label.VerticalAlign.CENTER;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
     op.opacity = 0;
     n.setPosition(0, 180, 0);
-    n.setScale(0.6, 0.6, 1);
+    n.setScale(0.55, 0.55, 1);
     this._overlay.addChild(n);
 
-    const hold = big ? 0.55 : 0.38;
+    const hold = tier === 3 ? 0.75 : tier === 2 ? 0.58 : 0.42;
+    const pop = tier === 3 ? 1.18 : 1.1;
     Tween.stopAllByTarget(n);
     Tween.stopAllByTarget(op);
     tween(op).to(0.1, { opacity: 255 }, { easing: 'sineOut' }).start();
     tween(n)
-      .to(0.12, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+      .to(0.12, { scale: new Vec3(pop, pop, 1) }, { easing: 'backOut' })
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .delay(hold)
-      .to(0.18, { scale: new Vec3(1.05, 1.05, 1), position: new Vec3(0, 220, 0) }, { easing: 'sineIn' })
+      .to(0.2, { scale: new Vec3(1.06, 1.06, 1), position: new Vec3(0, 240, 0) }, { easing: 'sineIn' })
       .call(() => {
         if (n.isValid) n.destroy();
       })
       .start();
     tween(op)
       .delay(0.2 + hold)
-      .to(0.18, { opacity: 0 }, { easing: 'sineIn' })
+      .to(0.2, { opacity: 0 }, { easing: 'sineIn' })
       .start();
   },
 
@@ -134,6 +146,14 @@ export const FeedbackJuice = {
   onWinSettle(input: WinSettleInput): void {
     this.bringToFront();
     const { stars, titleNode, starsLabel, scoreLabel, candyLabel, score, candyText } = input;
+    // 通关 fanfare：主句 + 短尾拉长（delay 挂 overlay，避免被标题 tween stop 掉）
+    AudioBus.play('win', 1);
+    if (this._overlay?.isValid) {
+      tween(this._overlay)
+        .delay(0.45)
+        .call(() => AudioBus.play('winTail', 0.7))
+        .start();
+    }
     if (titleNode?.isValid) {
       titleNode.setScale(0.4, 0.4, 1);
       Tween.stopAllByTarget(titleNode);
@@ -153,7 +173,7 @@ export const FeedbackJuice = {
         .call(() => {
           if (!starsLabel.node?.isValid) return;
           starsLabel.string = '★'.repeat(count);
-          AudioBus.play('star', 0.7 + count * 0.1);
+          AudioBus.play('star', 0.7 + count * 0.1, 1 + (count - 1) * 0.06);
           const n = starsLabel.node;
           Tween.stopAllByTarget(n);
           n.setScale(0.7, 0.7, 1);
@@ -214,14 +234,25 @@ export const FeedbackJuice = {
       .start();
   },
 
-  boardNudge(boardLayer: Node): void {
+  boardNudge(boardLayer: Node, intensity = 1): void {
     if (!boardLayer?.isValid) return;
+    const amp = Math.max(1, intensity);
     const base = boardLayer.position.clone();
     Tween.stopAllByTarget(boardLayer);
     tween(boardLayer)
-      .to(0.04, { position: new Vec3(base.x + 4, base.y - 2, base.z) }, { easing: 'sineOut' })
-      .to(0.04, { position: new Vec3(base.x - 3, base.y + 2, base.z) }, { easing: 'sineInOut' })
-      .to(0.06, { position: base }, { easing: 'sineOut' })
+      .to(0.04, { position: new Vec3(base.x + 5 * amp, base.y - 3 * amp, base.z) }, { easing: 'sineOut' })
+      .to(0.04, { position: new Vec3(base.x - 4 * amp, base.y + 3 * amp, base.z) }, { easing: 'sineInOut' })
+      .to(0.07, { position: base }, { easing: 'sineOut' })
+      .start();
+  },
+
+  punchHud(hudNode: Node): void {
+    if (!hudNode?.isValid) return;
+    Tween.stopAllByTarget(hudNode);
+    hudNode.setScale(1, 1, 1);
+    tween(hudNode)
+      .to(0.08, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'backOut' })
+      .to(0.1, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
   },
 
@@ -229,12 +260,12 @@ export const FeedbackJuice = {
     Tween.stopAllByTarget(cellNode);
     cellNode.setScale(1, 1, 1);
     tween(cellNode)
-      .to(0.1, { scale: new Vec3(scaleTo, scaleTo, 1) }, { easing: 'backOut' })
-      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .to(0.09, { scale: new Vec3(scaleTo, scaleTo, 1) }, { easing: 'backOut' })
+      .to(0.09, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
   },
 
-  sparkRing(cellNode: Node, strong: boolean): void {
+  sparkRing(cellNode: Node, strong: boolean, expand = 1): void {
     if (!this._overlay?.isValid || !this._host?.isValid) return;
     const overlay = this._overlay;
     const ui = overlay.getComponent(UITransform);
@@ -243,27 +274,30 @@ export const FeedbackJuice = {
     const local = ui.convertToNodeSpaceAR(new Vec3(world.x, world.y, world.z));
     const ring = new Node('SparkRing');
     ring.layer = overlay.layer;
-    const side = strong ? 110 : 90;
-    ring.addComponent(UITransform).setContentSize(side, side);
+    const side = (strong ? 120 : 96) * expand;
+    const ringUi = ring.addComponent(UITransform);
+    ringUi.setContentSize(side, side);
+    ringUi.hitTest = () => false;
     const gfx = ring.addComponent(Graphics);
-    const color = strong ? new Color(255, 180, 80, 220) : new Color(255, 245, 120, 200);
+    const color = strong ? new Color(255, 170, 70, 230) : new Color(255, 245, 120, 210);
     gfx.strokeColor = color;
-    gfx.lineWidth = strong ? 5 : 3;
+    gfx.lineWidth = strong ? 6 : 3.5;
     gfx.circle(0, 0, side * 0.28);
     gfx.stroke();
     let op = ring.getComponent(UIOpacity);
     if (!op) op = ring.addComponent(UIOpacity);
     op.opacity = 255;
     ring.setPosition(local.x, local.y, 0);
-    ring.setScale(0.55, 0.55, 1);
+    ring.setScale(0.5, 0.5, 1);
     overlay.addChild(ring);
+    const endScale = 1.45 * expand;
     tween(ring)
-      .to(0.2, { scale: new Vec3(1.35, 1.35, 1) }, { easing: 'sineOut' })
+      .to(0.22, { scale: new Vec3(endScale, endScale, 1) }, { easing: 'sineOut' })
       .call(() => {
         if (ring.isValid) ring.destroy();
       })
       .start();
-    tween(op).to(0.2, { opacity: 0 }, { easing: 'sineIn' }).start();
+    tween(op).to(0.22, { opacity: 0 }, { easing: 'sineIn' }).start();
   },
 
   flashPath(pathNodes: Node[]): void {
@@ -295,30 +329,33 @@ export const FeedbackJuice = {
     floatUi.hitTest = () => false;
     const label = n.addComponent(Label);
     label.string = `+${gain}`;
-    label.fontSize = combo >= 4 ? 36 : combo >= 2 ? 30 : 26;
+    label.fontSize = combo >= 8 ? 48 : combo >= 4 ? 40 : combo >= 2 ? 34 : 32;
     label.color =
-      combo >= 4
-        ? new Color(255, 140, 90)
-        : combo >= 2
-          ? new Color(255, 220, 100)
-          : new Color(255, 245, 180);
+      combo >= 8
+        ? new Color(255, 100, 55)
+        : combo >= 4
+          ? new Color(255, 150, 80)
+          : combo >= 2
+            ? new Color(255, 220, 100)
+            : new Color(255, 245, 180);
     label.horizontalAlign = Label.HorizontalAlign.CENTER;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
     op.opacity = 255;
-    n.setPosition(local.x, local.y + 10, 0);
-    n.setScale(0.7, 0.7, 1);
+    const rise = combo >= 8 ? 140 : combo >= 4 ? 120 : 105;
+    n.setPosition(local.x, local.y + 12, 0);
+    n.setScale(0.65, 0.65, 1);
     overlay.addChild(n);
     tween(n)
-      .to(0.1, { scale: new Vec3(1.1, 1.1, 1) }, { easing: 'backOut' })
-      .to(0.45, { position: new Vec3(local.x, local.y + 90, 0) }, { easing: 'sineOut' })
+      .to(0.1, { scale: new Vec3(1.18, 1.18, 1) }, { easing: 'backOut' })
+      .to(0.5, { position: new Vec3(local.x, local.y + rise, 0) }, { easing: 'sineOut' })
       .call(() => {
         if (n.isValid) n.destroy();
       })
       .start();
     tween(op)
-      .delay(0.25)
-      .to(0.3, { opacity: 0 }, { easing: 'sineIn' })
+      .delay(0.28)
+      .to(0.32, { opacity: 0 }, { easing: 'sineIn' })
       .start();
   },
 

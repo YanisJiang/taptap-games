@@ -7,7 +7,7 @@ Cocos Creator **3.8.8** · Android + TapTap 短关卡合成。
 
 ## 第三方资源（CC0）
 
-美术动物与音效来自 [Kenney.nl](https://kenney.nl)（Animal Pack Remastered / UI Audio / RPG Audio），CC0 可商用。
+美术动物与音效来自 [Kenney.nl](https://kenney.nl)（Animal Pack Remastered / UI Audio / RPG Audio / Digital Audio），CC0 可商用。局内合成为 Digital 清脆电子叮。
 
 ## 打开工程
 
