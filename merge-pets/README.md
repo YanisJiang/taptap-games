@@ -5,6 +5,10 @@ Cocos Creator **3.8.8** · Android + TapTap 短关卡合成。
 - Spec：`docs/superpowers/specs/2026-11-21-merge-pets-design.md`
 - Plan：`docs/superpowers/plans/2026-11-21-merge-pets.md`
 
+## 第三方资源（CC0）
+
+美术动物与音效来自 [Kenney.nl](https://kenney.nl)（Animal Pack Remastered / UI Audio / RPG Audio），CC0 可商用。
+
 ## 打开工程
 
 用 `D:\Soft\Cocos\Creator\3.8.8\CocosCreator.exe` 打开本目录。首次打开会生成 `library/` / `temp/`。

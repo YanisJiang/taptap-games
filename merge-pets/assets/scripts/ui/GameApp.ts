@@ -8,6 +8,7 @@ import {
   Label,
   Node,
   resources,
+  Sprite,
   Tween,
   tween,
   UITransform,
@@ -16,10 +17,12 @@ import {
   director,
   UIOpacity,
 } from 'cc';
+import { AudioBus } from '../core/AudioBus';
 import { Board } from '../core/Board';
 import { createAdGate, IAdGate } from '../core/AdGate';
 import { buildDailyLevel, describeDaily } from '../core/DailyLevel';
 import { getCuratedCount, getLevel, setLevels, validateLevels } from '../core/LevelLoader';
+import { PetAssets } from '../core/PetAssets';
 import { calcStars } from '../core/StarCalc';
 import {
   addCandy,
@@ -46,12 +49,17 @@ import {
 } from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
-import { drawCellPet } from './PetDraw';
+import { drawCellBase, drawCellPet } from './PetDraw';
 
 const { ccclass } = _decorator;
 
 type Screen = 'menu' | 'select' | 'album' | 'battle' | 'settle' | 'fail';
-type CellView = Node & { _gfx?: Graphics; _side?: number; _badge?: Label };
+type CellView = Node & {
+  _gfx?: Graphics;
+  _side?: number;
+  _badge?: Label;
+  _petSprite?: Sprite;
+};
 
 /** 子节点不抢触控，事件落到 BoardLayer 上整段拖完 */
 function passThroughHit(ui: UITransform) {
@@ -91,7 +99,12 @@ export class GameApp extends Component {
 
   start() {
     this.buildRoot();
-    this.loadLevelsThen(() => this.showMenu());
+    AudioBus.attach(this.node);
+    this.loadLevelsThen(() => {
+      PetAssets.preload(() => {
+        AudioBus.preload(() => this.showMenu());
+      });
+    });
   }
 
   private buildRoot() {
@@ -259,6 +272,19 @@ export class GameApp extends Component {
         cellW,
         cellH,
       );
+      const frame = unlocked ? PetAssets.get(lv as PetLevel) : null;
+      if (frame) {
+        const icon = new Node(`album_pet_${lv}`);
+        icon.layer = this.root.layer;
+        const iui = icon.addComponent(UITransform);
+        iui.setContentSize(64, 64);
+        passThroughHit(iui);
+        const spr = icon.addComponent(Sprite);
+        spr.sizeMode = Sprite.SizeMode.CUSTOM;
+        spr.spriteFrame = frame;
+        icon.setPosition(x, y + 18, 0);
+        this.root.addChild(icon);
+      }
     }
     const miss = listMissingAlbum();
     if (miss.length) {
@@ -657,10 +683,46 @@ export class GameApp extends Component {
     n.addComponent(UIOpacity).opacity = 255;
     n._gfx = n.addComponent(Graphics);
     n._side = side;
+    const petNode = new Node('Pet');
+    petNode.layer = n.layer;
+    const petUi = petNode.addComponent(UITransform);
+    petUi.setContentSize(side * 0.78, side * 0.78);
+    passThroughHit(petUi);
+    const spr = petNode.addComponent(Sprite);
+    spr.sizeMode = Sprite.SizeMode.CUSTOM;
+    petNode.active = false;
+    n.addChild(petNode);
+    n._petSprite = spr;
     n._badge = this.makeCenteredLabel(n, '', 18, Color.WHITE, side * 0.35, side * 0.28, true);
     n._badge.node.setPosition(side * 0.28, -side * 0.32, 0);
     this.boardLayer!.addChild(n);
     return n;
+  }
+
+  private applyPetSprite(
+    spr: Sprite | undefined,
+    cell: Cell,
+    side: number,
+    dim?: boolean,
+  ): boolean {
+    if (!spr) return false;
+    if (!cell || !('level' in cell)) {
+      spr.node.active = false;
+      spr.spriteFrame = null;
+      return false;
+    }
+    const frame = PetAssets.get(cell.level);
+    if (!frame) {
+      spr.node.active = false;
+      spr.spriteFrame = null;
+      return false;
+    }
+    spr.spriteFrame = frame;
+    spr.color = dim ? new Color(255, 255, 255, 120) : Color.WHITE;
+    const ui = spr.node.getComponent(UITransform);
+    if (ui) ui.setContentSize(side * 0.78, side * 0.78);
+    spr.node.active = true;
+    return true;
   }
 
   private onBoardTouchStart(e: EventTouch) {
@@ -695,7 +757,23 @@ export class GameApp extends Component {
     ui.setContentSize(side, side);
     passThroughHit(ui);
     const gfx = ghost.addComponent(Graphics);
-    drawCellPet(gfx, side, cell, { highlight: true });
+    const wantSprite = drawCellBase(gfx, side, cell, { highlight: true });
+    if (wantSprite && cell && 'level' in cell) {
+      const petNode = new Node('Pet');
+      petNode.layer = ghost.layer;
+      const petUi = petNode.addComponent(UITransform);
+      petUi.setContentSize(side * 0.78, side * 0.78);
+      passThroughHit(petUi);
+      const spr = petNode.addComponent(Sprite);
+      spr.sizeMode = Sprite.SizeMode.CUSTOM;
+      ghost.addChild(petNode);
+      if (!this.applyPetSprite(spr, cell, side)) {
+        drawCellPet(gfx, side, cell, { highlight: true });
+        petNode.active = false;
+      }
+    } else {
+      drawCellPet(gfx, side, cell, { highlight: true });
+    }
     ghost.setScale(1.08, 1.08, 1);
     this.root.addChild(ghost);
     this.dragGhost = ghost;
@@ -771,6 +849,7 @@ export class GameApp extends Component {
     this.paintBoard();
     if (!result.ok) return;
     if (result.kind === 'merge') {
+      AudioBus.play('merge');
       this.playMergeJuice(target.r, target.c);
       if (this.board.getCombo() >= 2) this.flashCombo();
       if (unlockAlbumPet(result.newLevel)) {
@@ -778,6 +857,7 @@ export class GameApp extends Component {
       }
     }
     if (this.board.lastSpawn) {
+      AudioBus.play('spawn', 0.7);
       this.playSpawnJuice(this.board.lastSpawn.r, this.board.lastSpawn.c);
     }
     this.refreshHud();
@@ -860,7 +940,17 @@ export class GameApp extends Component {
         if (op) op.opacity = dragging ? 100 : 255;
         const side = n._side ?? this.cellSize - 12;
         if (n._gfx) {
-          drawCellPet(n._gfx, side, cell, { highlight: justSpawned, dim: dragging });
+          const wantSprite = drawCellBase(n._gfx, side, cell, {
+            highlight: justSpawned,
+            dim: dragging,
+          });
+          if (wantSprite) {
+            if (!this.applyPetSprite(n._petSprite, cell, side, dragging)) {
+              drawCellPet(n._gfx, side, cell, { highlight: justSpawned, dim: dragging });
+            }
+          } else if (n._petSprite) {
+            n._petSprite.node.active = false;
+          }
         }
         if (n._badge) {
           if (cell && 'level' in cell) {
@@ -890,10 +980,14 @@ export class GameApp extends Component {
       } else {
         this.lastWinCandy = saveWin(this.level.id, this.lastStars);
       }
+      AudioBus.play('win');
       this.showSettle();
       return;
     }
-    if (this.board.isLost()) this.showFail();
+    if (this.board.isLost()) {
+      AudioBus.play('fail');
+      this.showFail();
+    }
   }
 
   private showSettle() {
@@ -1068,6 +1162,7 @@ export class GameApp extends Component {
     this.makeCenteredLabel(n, text, 24, Color.WHITE, width - 12, height - 8);
     n.on(Node.EventType.TOUCH_END, (e: EventTouch) => {
       e.propagationStopped = true;
+      AudioBus.play('click');
       onClick();
     });
     this.root.addChild(n);

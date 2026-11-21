@@ -18,13 +18,13 @@ const STROKE = new Color(255, 255, 255, 200);
 const FACE = new Color(40, 40, 50);
 const BLUSH = new Color(255, 150, 160, 160);
 
-/** 用 Graphics 画可辨等级的萌宠脸（无外部贴图也能有角色感） */
-export function drawCellPet(
+/** 贴图模式下只画底板/空格/障碍；返回是否应由 Sprite 画宠 */
+export function drawCellBase(
   gfx: Graphics,
   side: number,
   cell: Cell,
   opts?: { highlight?: boolean; dim?: boolean },
-) {
+): boolean {
   gfx.clear();
   const s = side;
   const hl = opts?.highlight;
@@ -37,7 +37,7 @@ export function drawCellPet(
     gfx.roundRect(-s / 2, -s / 2, s, s, 14);
     gfx.fill();
     gfx.stroke();
-    return;
+    return false;
   }
 
   if ('obstacle' in cell) {
@@ -47,7 +47,6 @@ export function drawCellPet(
     gfx.roundRect(-s / 2, -s / 2, s, s, 12);
     gfx.fill();
     gfx.stroke();
-    // 石头纹
     gfx.strokeColor = new Color(70, 70, 80);
     gfx.lineWidth = 2;
     gfx.moveTo(-s * 0.2, -s * 0.1);
@@ -56,25 +55,44 @@ export function drawCellPet(
     gfx.moveTo(-s * 0.05, s * 0.2);
     gfx.lineTo(s * 0.25, -s * 0.15);
     gfx.stroke();
-    return;
+    return false;
   }
 
+  // 宠物格底板（贴图叠在上面）
+  gfx.fillColor = new Color(40, 45, 58, dim ? 80 : 180);
+  gfx.roundRect(-s / 2, -s / 2, s, s, 14);
+  gfx.fill();
+  if (hl) {
+    gfx.strokeColor = new Color(255, 245, 120);
+    gfx.lineWidth = 4;
+    gfx.roundRect(-s / 2, -s / 2, s, s, 14);
+    gfx.stroke();
+  }
+  return true;
+}
+
+/** 用 Graphics 画可辨等级的萌宠脸（无外部贴图也能有角色感） */
+export function drawCellPet(
+  gfx: Graphics,
+  side: number,
+  cell: Cell,
+  opts?: { highlight?: boolean; dim?: boolean },
+) {
+  if (drawCellBase(gfx, side, cell, opts) === false) return;
+  if (!cell || !('level' in cell)) return;
+
+  const s = side;
+  const hl = opts?.highlight;
+  const dim = opts?.dim;
   const lv = cell.level as PetLevel;
   let body = BODY[lv] ?? BODY[1];
   if (dim) body = new Color(body.r, body.g, body.b, 120);
 
-  // 底板
-  gfx.fillColor = new Color(40, 45, 58, dim ? 80 : 180);
-  gfx.roundRect(-s / 2, -s / 2, s, s, 14);
-  gfx.fill();
-
-  // 耳朵（高等级更尖/更大）
   const ear = s * (0.16 + lv * 0.008);
   gfx.fillColor = body;
   drawEar(gfx, -s * 0.28, s * 0.28, ear, lv);
   drawEar(gfx, s * 0.28, s * 0.28, ear, lv);
 
-  // 身体
   gfx.fillColor = body;
   gfx.strokeColor = hl ? new Color(255, 245, 120) : STROKE;
   gfx.lineWidth = hl ? 4 : 2;
@@ -82,14 +100,12 @@ export function drawCellPet(
   gfx.fill();
   gfx.stroke();
 
-  // 腮红
   gfx.fillColor = BLUSH;
   gfx.circle(-s * 0.16, -s * 0.06, s * 0.06);
   gfx.fill();
   gfx.circle(s * 0.16, -s * 0.06, s * 0.06);
   gfx.fill();
 
-  // 眼睛
   const eyeY = s * 0.04;
   const eyeX = s * 0.11;
   gfx.fillColor = Color.WHITE;
@@ -103,17 +119,10 @@ export function drawCellPet(
   gfx.circle(eyeX + s * 0.015, eyeY - s * 0.01, s * 0.035);
   gfx.fill();
 
-  // 嘴
   gfx.strokeColor = FACE;
   gfx.lineWidth = 2;
   gfx.arc(0, -s * 0.1, s * 0.08, Math.PI * 1.15, Math.PI * 1.85, false);
   gfx.stroke();
-
-  // 等级角标
-  const badge = s * 0.2;
-  gfx.fillColor = new Color(30, 30, 40, 200);
-  gfx.roundRect(s * 0.18, -s * 0.42, badge, badge * 0.85, 6);
-  gfx.fill();
 }
 
 function drawEar(gfx: Graphics, x: number, y: number, size: number, lv: number) {

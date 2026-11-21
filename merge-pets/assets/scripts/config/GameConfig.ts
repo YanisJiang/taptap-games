@@ -3,6 +3,9 @@ export const GameConfig = {
   /** 开发默认关广告，走 FakeAdGate */
   ADS_ENABLED: false,
 
+  /** 音效总开关（无 BGM） */
+  SOUND_ENABLED: true,
+
   /** 主界面显示调试解锁（正式包请改 false） */
   DEV_CHEATS: true,
 
