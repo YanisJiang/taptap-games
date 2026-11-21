@@ -111,14 +111,15 @@ const levels = [
     spawnPerPlay: 0,
     spawnLv2Chance: 0,
   }),
-  L(2, [[2, 1, 1], [2, 2, 1], [3, 3, 1]], {
-    moves: 20,
+  // 教程：先做出两个 2，再合成 3（至少四个 1）
+  L(2, [[2, 1, 1], [2, 2, 1], [3, 3, 1], [3, 4, 1]], {
+    moves: 24,
     goals: [{ type: 'reachLevel', level: 3, count: 1 }],
     spawnPerPlay: 0,
     spawnLv2Chance: 0,
   }),
   L(3, [[1, 1, 1], [1, 2, 1], [4, 3, 2], [4, 4, 2]], {
-    moves: 24,
+    moves: 28,
     goals: [{ type: 'reachLevel', level: 3, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0,
