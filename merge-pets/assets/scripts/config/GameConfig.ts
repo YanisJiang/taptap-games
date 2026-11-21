@@ -28,8 +28,8 @@ export const GameConfig = {
   CANDY_BASE: 20,
   CANDY_PER_LEVEL: 3,
   CANDY_PER_STAR: 8,
-  /** 连胜每层额外糖果（封顶层数） */
-  CANDY_STREAK_BONUS: 6,
+  /** 连胜每层额外糖果（仅首次通关叠；封顶层数） */
+  CANDY_STREAK_BONUS: 12,
   CANDY_STREAK_CAP: 5,
 
   /** 局内看广告加步（每关 1 次，免费） */

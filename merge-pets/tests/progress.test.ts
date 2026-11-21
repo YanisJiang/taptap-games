@@ -9,7 +9,8 @@ import {
   getCandy,
   addCandy,
   spendCandy,
-  calcWinCandy,
+  calcFirstClearCandy,
+  calcStarImproveCandy,
   getWinStreak,
   breakWinStreak,
   getMaxUnlocked,
@@ -50,20 +51,37 @@ describe('ProgressStore', () => {
     assert.equal(getMaxUnlocked(), 2);
   });
 
-  it('grants candy on win and supports double grant', () => {
+  it('first clear grants full candy; replay same stars grants 0', () => {
     const gain = saveWin(2, 2);
-    assert.equal(gain, calcWinCandy(2, 2, 1));
+    assert.equal(gain, calcFirstClearCandy(2, 2, 1));
+    assert.equal(getCandy(), gain);
+    assert.equal(getWinStreak(), 1);
+    const again = saveWin(2, 2);
+    assert.equal(again, 0);
     assert.equal(getCandy(), gain);
     assert.equal(getWinStreak(), 1);
     addCandy(gain);
     assert.equal(getCandy(), gain * 2);
   });
 
-  it('streak bonus grows then abandon resets', () => {
+  it('replay only pays star improve delta', () => {
+    saveWin(3, 1);
+    const before = getCandy();
+    const streak = getWinStreak();
+    const bump = saveWin(3, 3);
+    assert.equal(bump, calcStarImproveCandy(1, 3));
+    assert.equal(bump, 2 * GameConfig.CANDY_PER_STAR);
+    assert.equal(getCandy(), before + bump);
+    assert.equal(getWinStreak(), streak);
+  });
+
+  it('streak grows only on first clears then abandon resets', () => {
     const g1 = saveWin(1, 1);
     const g2 = saveWin(2, 1);
     assert.equal(getWinStreak(), 2);
     assert.ok(g2 > g1);
+    assert.equal(saveWin(1, 1), 0);
+    assert.equal(getWinStreak(), 2);
     breakWinStreak();
     assert.equal(getWinStreak(), 0);
   });

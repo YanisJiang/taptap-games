@@ -101,7 +101,8 @@ export function breakWinStreak(): void {
   save(data);
 }
 
-export function calcWinCandy(levelId: number, stars: number, streakAfter = 0): number {
+/** 首次通关满额（含连胜加成） */
+export function calcFirstClearCandy(levelId: number, stars: number, streakAfter = 0): number {
   const s = Math.min(3, Math.max(1, stars));
   const base =
     GameConfig.CANDY_BASE +
@@ -112,6 +113,19 @@ export function calcWinCandy(levelId: number, stars: number, streakAfter = 0): n
     Math.max(0, streakAfter - 1),
   );
   return base + streakLayers * GameConfig.CANDY_STREAK_BONUS;
+}
+
+/** @deprecated 用 calcFirstClearCandy；保留别名给旧测试迁移 */
+export function calcWinCandy(levelId: number, stars: number, streakAfter = 0): number {
+  return calcFirstClearCandy(levelId, stars, streakAfter);
+}
+
+/** 重打升星：只补星差 */
+export function calcStarImproveCandy(prevStars: number, newStars: number): number {
+  const prev = Math.min(3, Math.max(0, prevStars));
+  const next = Math.min(3, Math.max(0, newStars));
+  if (next <= prev) return 0;
+  return (next - prev) * GameConfig.CANDY_PER_STAR;
 }
 
 export function addCandy(amount: number): number {
@@ -131,15 +145,28 @@ export function spendCandy(amount: number): boolean {
   return true;
 }
 
-/** 通关：连胜+1，按新连胜发糖；返回本关基础糖果（供双倍，含连胜加成） */
+/**
+ * 通关发糖：
+ * - 首次通关：满额 + 连胜+1
+ * - 重打升星：只补星差，连胜不变
+ * - 非升星重打：0 糖，连胜不变
+ * 返回本次实发（供双倍广告）
+ */
 export function saveWin(levelId: number, stars: number): number {
   const data = loadProgress();
   const key = String(levelId);
   const prev = data.stars[key] ?? 0;
-  data.stars[key] = Math.max(prev, Math.min(3, Math.max(0, stars)));
-  data.winStreak = (data.winStreak || 0) + 1;
-  const gain = calcWinCandy(levelId, stars, data.winStreak);
-  data.candy = (data.candy || 0) + gain;
+  const next = Math.max(prev, Math.min(3, Math.max(0, stars)));
+  const firstClear = prev <= 0 && next > 0;
+  let gain = 0;
+  if (firstClear) {
+    data.winStreak = (data.winStreak || 0) + 1;
+    gain = calcFirstClearCandy(levelId, next, data.winStreak);
+  } else if (next > prev) {
+    gain = calcStarImproveCandy(prev, next);
+  }
+  data.stars[key] = next;
+  if (gain > 0) data.candy = (data.candy || 0) + gain;
   save(data);
   return gain;
 }

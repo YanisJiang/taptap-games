@@ -147,8 +147,8 @@ export class GameApp extends Component {
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 250, 56, Color.WHITE);
     this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 190, 24, new Color(255, 200, 120));
-    this.makeLabel('糖果可买加步/清杂；广告免费保连胜', 0, 145, 20, new Color(200, 220, 255));
-    this.makeLabel('放弃重开会打断连胜加成', 0, 110, 20, new Color(255, 190, 140));
+    this.makeLabel('首次通关才满额糖；重打仅升星补差', 0, 145, 20, new Color(200, 220, 255));
+    this.makeLabel('放弃打断连胜；广告求助可保连胜', 0, 110, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 20, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -660,33 +660,35 @@ export class GameApp extends Component {
       .start();
     this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
     this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 140, 24, new Color(255, 230, 140));
-    this.makeLabel(
-      `糖果 +${this.lastWinCandy}（总${getCandy()}） 连胜${getWinStreak()}`,
-      0,
-      90,
-      22,
-      new Color(255, 200, 120),
-    );
-    this.makeButton('广告双倍糖果', 0, 10, async () => {
-      if (this.settleDoubled) {
-        this.makeLabel('本关已双倍', 0, -300, 22, new Color(255, 180, 80));
-        return;
-      }
-      const r = await this.adGate.showRewarded();
-      if (r !== 'completed') {
-        this.makeLabel('未看完，无双倍', 0, -300, 22, new Color(255, 180, 80));
-        return;
-      }
-      addCandy(this.lastWinCandy);
-      this.settleDoubled = true;
-      this.makeLabel(
-        `双倍 +${this.lastWinCandy}（总 ${getCandy()}）`,
-        0,
-        -300,
-        22,
-        new Color(120, 255, 120),
-      );
-    });
+    const candyLine =
+      this.lastWinCandy > 0
+        ? `糖果 +${this.lastWinCandy}（总${getCandy()}） 连胜${getWinStreak()}`
+        : `重打无糖（升星才补差） 总${getCandy()} 连胜${getWinStreak()}`;
+    this.makeLabel(candyLine, 0, 90, 22, new Color(255, 200, 120));
+    if (this.lastWinCandy > 0) {
+      this.makeButton('广告双倍糖果', 0, 10, async () => {
+        if (this.settleDoubled) {
+          this.makeLabel('本关已双倍', 0, -300, 22, new Color(255, 180, 80));
+          return;
+        }
+        const r = await this.adGate.showRewarded();
+        if (r !== 'completed') {
+          this.makeLabel('未看完，无双倍', 0, -300, 22, new Color(255, 180, 80));
+          return;
+        }
+        addCandy(this.lastWinCandy);
+        this.settleDoubled = true;
+        this.makeLabel(
+          `双倍 +${this.lastWinCandy}（总 ${getCandy()}）`,
+          0,
+          -300,
+          22,
+          new Color(120, 255, 120),
+        );
+      });
+    } else {
+      this.makeLabel('无新糖果，双倍不可用', 0, 10, 22, new Color(160, 160, 170));
+    }
     this.makeButton('下一关', 0, -100, async () => {
       await this.adGate.showInterstitial(levelId);
       const next = levelId + 1;
