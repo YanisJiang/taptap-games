@@ -1,3 +1,22 @@
 {
-  "__version__": "1.3.9"
+  "__version__": "1.3.9",
+  "splash-setting": {
+    "totalTime": 2000,
+    "displayRatio": 1,
+    "autoFit": true,
+    "watermarkLocation": "default",
+    "logo": {
+      "type": "none"
+    },
+    "background": {
+      "type": "custom",
+      "color": {
+        "x": 0.08627450980392157,
+        "y": 0.10980392156862745,
+        "z": 0.16470588235294117,
+        "w": 1
+      },
+      "image": "project://design/xinghe-splash.png"
+    }
+  }
 }

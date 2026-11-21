@@ -4,7 +4,7 @@ import { GameApp } from '../scripts/ui/GameApp';
 const { ccclass, property } = _decorator;
 
 /**
- * 场景入口仍绑定此类名；启动后挂上 GameApp 进入合萌宠主链。
+ * 场景入口仍绑定此类名；启动后挂上 GameApp 进入形合主链。
  * （保留 property 以免旧场景序列化丢引用报错）
  */
 @ccclass('LoadingProgress')

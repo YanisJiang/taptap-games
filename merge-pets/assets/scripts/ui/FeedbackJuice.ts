@@ -434,7 +434,7 @@ export const FeedbackJuice = {
       subUi.setContentSize(200, 40);
       subUi.hitTest = () => false;
       const subLb = sub.addComponent(Label);
-      subLb.string = `萌宠 Lv${level}`;
+      subLb.string = `形 Lv${level}`;
       subLb.fontSize = 36;
       subLb.color = tint;
       subLb.horizontalAlign = Label.HorizontalAlign.LEFT;

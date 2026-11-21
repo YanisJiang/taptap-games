@@ -1,0 +1,4 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_name 由 app/build.gradle 的 resValue 提供：形合；此文件供 Creator 打包钩子读写 -->
+</resources>

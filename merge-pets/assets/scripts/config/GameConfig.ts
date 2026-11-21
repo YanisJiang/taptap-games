@@ -13,13 +13,13 @@ export const GameConfig = {
    * 隐私政策 https 链接（与 Tap 商店「隐私政策链接」保持一致）。
    * 空字符串时「查看隐私政策」会提示待配置，不影响同意流程。
    */
-  PRIVACY_POLICY_URL: '',
+  PRIVACY_POLICY_URL: 'https://docs.qq.com/doc/DWmFLdUFPQmRvRkt4',
 
   /** 适龄提示文案（健康忠告页） */
   AGE_RATING_TIP: '8+',
 
   /** Dirichlet 媒体（非密钥；密钥见 resources/config/ad-secrets.json，已 gitignore） */
-  TAPAD_MEDIA_ID: 1195104,
+  TAPAD_MEDIA_ID: 1116104,
   TAPAD_MEDIA_NAME: '形合',
   TAPAD_REWARDED_SPACE_ID: 1078096,
   TAPAD_INTERSTITIAL_SPACE_ID: 1078097,

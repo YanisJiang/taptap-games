@@ -8,7 +8,33 @@ local/
 build/
 dist/
 profiles/
-native
+
+# native：默认识忽略构建产物；保留可入库的桥接与资源
+native/**
+!native/engine/
+native/engine/**
+!native/engine/android/
+native/engine/android/**
+!native/engine/android/app/
+!native/engine/android/res/
+!native/engine/android/build.gradle
+!native/engine/android/CMakeLists.txt
+!native/engine/android/build-cfg.json
+native/engine/android/app/**
+!native/engine/android/app/src/
+!native/engine/android/app/src/**
+!native/engine/android/app/AndroidManifest.xml
+!native/engine/android/app/build.gradle
+!native/engine/android/app/proguard-rules.pro
+!native/engine/android/app/libs/
+!native/engine/android/app/libs/README.md
+native/engine/android/app/libs/*.aar
+native/engine/android/app/libs/*.jar
+!native/engine/android/res/**
+#//////////////////////////
+# 广告密钥（勿提交）
+#//////////////////////////
+assets/resources/config/ad-secrets.json
 #//////////////////////////
 # NPM
 #//////////////////////////

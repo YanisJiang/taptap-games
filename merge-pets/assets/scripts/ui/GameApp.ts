@@ -25,6 +25,7 @@ import { AudioBus } from '../core/AudioBus';
 import { Board } from '../core/Board';
 import {
   createAdGate,
+  getLastAdError,
   hasPrivacyConsent,
   IAdGate,
   setPrivacyConsent,
@@ -760,6 +761,11 @@ export class GameApp extends Component {
       560,
       () => {
         breakWinStreak();
+        if (this.dailyMode) {
+          this.dailyMode = false;
+          this.showMenu();
+          return;
+        }
         this.showSelect();
       },
       UI_PALETTE.primary,
@@ -813,7 +819,11 @@ export class GameApp extends Component {
     }
     const r = await this.requestRewardedAd();
     if (r !== 'completed') {
-      this.toast(r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无加步');
+      const why = getLastAdError();
+      this.toast(
+        why ||
+          (r === 'skipped' ? '需同意隐私后才能看广告' : '未看完，无加步'),
+      );
       return;
     }
     if (!this.board.applyHelpMoves(GameConfig.HELP_AD_MOVES).ok) return;
@@ -1405,8 +1415,13 @@ export class GameApp extends Component {
         this.checkEnd();
       });
     }
-    this.makeButton('回选关', 0, -50, () => {
+    this.makeButton(this.dailyMode ? '回主界面' : '回选关', 0, -50, () => {
       breakWinStreak();
+      if (this.dailyMode) {
+        this.dailyMode = false;
+        this.showMenu();
+        return;
+      }
       this.openSelect();
     });
   }

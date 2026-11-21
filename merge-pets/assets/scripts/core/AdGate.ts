@@ -12,8 +12,25 @@ export interface IAdGate {
 
 const BRIDGE = 'com/cocos/game/TapAdBridge';
 const PRIVACY_KEY = 'xinghe_privacy_ok_v1';
+const INIT_POLL_MS = 200;
+const INIT_POLL_MAX_MS = 20000;
+const AD_POLL_MS = 250;
+const REWARD_POLL_MAX_MS = 130000;
+const INTERSTITIAL_POLL_MAX_MS = 90000;
 
-/** 开发用：不播真广告，激励默认 completed */
+/** 最近一次激励失败原因（供 UI toast） */
+let lastAdError = '';
+
+export function getLastAdError(): string {
+  return lastAdError;
+}
+
+function setAdError(msg: string): void {
+  lastAdError = msg;
+  console.warn('[AdGate]', msg);
+}
+
+/** 开发用：不播真广告，激励默认 completed（仅 ADS_ENABLED=false） */
 export class FakeAdGate implements IAdGate {
   constructor(private rewardedResult: RewardedResult = 'completed') {}
 
@@ -58,16 +75,15 @@ function callBridge(method: string, signature: string, ...args: unknown[]): stri
     if (typeof ref !== 'function') return 'unsupported';
     const r = ref(BRIDGE, method, signature, ...args);
     return typeof r === 'string' ? r : String(r ?? 'failed');
-  } catch {
+  } catch (e) {
+    setAdError(`桥调用异常:${String(e)}`);
     return 'failed';
   }
 }
 
-/** 真机：Dirichlet 经 TapAdBridge；无 SDK/密钥/隐私同意时回落 Fake */
+/** 真机：Dirichlet 经 TapAdBridge；激励失败不再静默 Fake */
 export class NativeAdGate implements IAdGate {
-  private fake = new FakeAdGate();
   private ready = false;
-  private initTried = false;
 
   ensureInit(done: (ok: boolean) => void): void {
     if (this.ready) {
@@ -75,28 +91,64 @@ export class NativeAdGate implements IAdGate {
       return;
     }
     if (!sys.isNative || sys.os !== sys.OS.ANDROID) {
+      setAdError('非 Android 真机');
       done(false);
       return;
     }
     if (!hasPrivacyConsent()) {
+      setAdError('未同意隐私');
       done(false);
       return;
     }
     loadMediaKey((key) => {
       if (!key) {
+        setAdError('缺少 mediaKey（ad-secrets）');
         done(false);
         return;
       }
-      this.initTried = true;
-      const r = callBridge(
+      const start = callBridge(
         'initSdk',
         '(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;',
         String(GameConfig.TAPAD_MEDIA_ID),
         GameConfig.TAPAD_MEDIA_NAME,
         key,
       );
-      this.ready = r === 'ok';
-      done(this.ready);
+      console.log('[AdGate] initSdk =>', start);
+      if (start === 'ok') {
+        this.ready = true;
+        done(true);
+        return;
+      }
+      if (start === 'no_sdk' || start === 'no_activity' || start === 'failed' || start === 'unsupported') {
+        const detail = callBridge('lastError', '()Ljava/lang/String;');
+        setAdError(`广告初始化失败:${start}${detail ? ` (${detail})` : ''}`);
+        done(false);
+        return;
+      }
+      // pending / started → 轮询
+      const t0 = Date.now();
+      const tick = () => {
+        const st = callBridge('pollInit', '()Ljava/lang/String;');
+        console.log('[AdGate] pollInit =>', st);
+        if (st === 'ok') {
+          this.ready = true;
+          done(true);
+          return;
+        }
+        if (st === 'failed' || st === 'no_sdk' || st === 'no_activity') {
+          const detail = callBridge('lastError', '()Ljava/lang/String;');
+          setAdError(`广告初始化失败:${st}${detail ? ` (${detail})` : ''}`);
+          done(false);
+          return;
+        }
+        if (Date.now() - t0 > INIT_POLL_MAX_MS) {
+          setAdError('广告初始化超时');
+          done(false);
+          return;
+        }
+        setTimeout(tick, INIT_POLL_MS);
+      };
+      setTimeout(tick, INIT_POLL_MS);
     });
   }
 
@@ -104,16 +156,47 @@ export class NativeAdGate implements IAdGate {
     return new Promise((resolve) => {
       this.ensureInit((ok) => {
         if (!ok) {
-          void this.fake.showRewarded().then(resolve);
+          if (!lastAdError) setAdError('广告未就绪');
+          resolve('failed');
           return;
         }
-        const r = callBridge(
+        const start = callBridge(
           'showRewarded',
           '(I)Ljava/lang/String;',
           GameConfig.TAPAD_REWARDED_SPACE_ID,
         );
-        if (r === 'completed' || r === 'skipped' || r === 'failed') resolve(r);
-        else resolve('failed');
+        console.log('[AdGate] showRewarded =>', start);
+        if (start === 'failed') {
+          const detail = callBridge('lastError', '()Ljava/lang/String;');
+          setAdError(`激励失败:failed${detail ? ` (${detail})` : ''}`);
+          resolve('failed');
+          return;
+        }
+        // pending（或其它）→ 轮询，避免同步 await 主线程 ANR
+        const t0 = Date.now();
+        const tick = () => {
+          const st = callBridge('pollRewarded', '()Ljava/lang/String;');
+          if (st === 'completed' || st === 'skipped' || st === 'failed') {
+            console.log('[AdGate] pollRewarded =>', st);
+            if (st !== 'completed') {
+              const detail = callBridge('lastError', '()Ljava/lang/String;');
+              setAdError(
+                st === 'skipped'
+                  ? '广告未看完'
+                  : `激励失败:${st}${detail ? ` (${detail})` : ''}`,
+              );
+            }
+            resolve(st);
+            return;
+          }
+          if (Date.now() - t0 > REWARD_POLL_MAX_MS) {
+            setAdError('激励超时');
+            resolve('failed');
+            return;
+          }
+          setTimeout(tick, AD_POLL_MS);
+        };
+        setTimeout(tick, AD_POLL_MS);
       });
     });
   }
@@ -123,21 +206,42 @@ export class NativeAdGate implements IAdGate {
     return new Promise((resolve) => {
       this.ensureInit((ok) => {
         if (!ok) {
-          markInterstitialShown();
-          resolve('shown');
+          resolve('skipped');
           return;
         }
-        const r = callBridge(
+        const start = callBridge(
           'showInterstitial',
           '(I)Ljava/lang/String;',
           GameConfig.TAPAD_INTERSTITIAL_SPACE_ID,
         );
-        if (r === 'shown') {
+        if (start === 'shown') {
           markInterstitialShown();
           resolve('shown');
-        } else {
-          resolve('skipped');
+          return;
         }
+        if (start === 'skipped') {
+          resolve('skipped');
+          return;
+        }
+        const t0 = Date.now();
+        const tick = () => {
+          const st = callBridge('pollInterstitial', '()Ljava/lang/String;');
+          if (st === 'shown') {
+            markInterstitialShown();
+            resolve('shown');
+            return;
+          }
+          if (st === 'skipped') {
+            resolve('skipped');
+            return;
+          }
+          if (Date.now() - t0 > INTERSTITIAL_POLL_MAX_MS) {
+            resolve('skipped');
+            return;
+          }
+          setTimeout(tick, AD_POLL_MS);
+        };
+        setTimeout(tick, AD_POLL_MS);
       });
     });
   }
