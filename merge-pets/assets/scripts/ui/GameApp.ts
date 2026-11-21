@@ -4,8 +4,6 @@ import {
   Component,
   EventTouch,
   Graphics,
-  Input,
-  input,
   JsonAsset,
   Label,
   Node,
@@ -28,6 +26,11 @@ const { ccclass } = _decorator;
 
 type Screen = 'menu' | 'select' | 'battle' | 'settle' | 'fail';
 type CellView = Node & { _lbl?: Label; _gfx?: Graphics; _side?: number };
+
+/** 子节点不抢触控，事件落到 BoardLayer 上整段拖完 */
+function passThroughHit(ui: UITransform) {
+  ui.hitTest = () => false;
+}
 
 const PET_COLORS: Record<number, Color> = {
   1: new Color(90, 200, 110),
@@ -55,8 +58,6 @@ export class GameApp extends Component {
   private hudLabel: Label | null = null;
   private dragFrom: { r: number; c: number } | null = null;
   private dragGhost: Node | null = null;
-  /** 正在拖：用全局 input 跟手，避免拖出格子就 CANCEL 只落到邻格 */
-  private dragTracking = false;
   private dragBusy = false;
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
@@ -97,7 +98,7 @@ export class GameApp extends Component {
   }
 
   private clearRoot() {
-    this.unbindDragInput();
+    this.unscheduleAllCallbacks();
     this.clearDragGhost();
     this.root.removeAllChildren();
     this.cellNodes = [];
@@ -105,10 +106,6 @@ export class GameApp extends Component {
     this.dragFrom = null;
     this.boardLayer = null;
     this.dragBusy = false;
-  }
-
-  onDestroy() {
-    this.unbindDragInput();
   }
 
   private loadLevelsThen(done: () => void) {
@@ -204,7 +201,6 @@ export class GameApp extends Component {
     if (!this.board) return;
     const size = GameConfig.BOARD_SIZE;
     this.cellSize = 96;
-    // 格子中心对称分布在 BoardLayer 原点，与底图同中心，避免错位
     this.boardOriginX = -((size - 1) * this.cellSize) / 2;
     this.boardOriginY = ((size - 1) * this.cellSize) / 2;
 
@@ -215,8 +211,12 @@ export class GameApp extends Component {
     this.boardLayer.addComponent(UITransform).setContentSize(boardW, boardH);
     const boardGfx = this.boardLayer.addComponent(Graphics);
     this.fillRoundRect(boardGfx, boardW, boardH, BOARD_BG, new Color(100, 110, 140), 16);
-    // 棋盘放在竖屏中部偏下，底图与格子共用同一原点
     this.boardLayer.setPosition(0, -40, 0);
+    // 整段触控都在棋盘层：子格穿透，不会拖出格就 CANCEL
+    this.boardLayer.on(Node.EventType.TOUCH_START, this.onBoardTouchStart, this);
+    this.boardLayer.on(Node.EventType.TOUCH_MOVE, this.onBoardTouchMove, this);
+    this.boardLayer.on(Node.EventType.TOUCH_END, this.onBoardTouchEnd, this);
+    this.boardLayer.on(Node.EventType.TOUCH_CANCEL, this.onBoardTouchEnd, this);
     this.root.addChild(this.boardLayer);
 
     for (let r = 0; r < size; r++) {
@@ -255,58 +255,39 @@ export class GameApp extends Component {
   private makeCellNode(r: number, c: number, x: number, y: number, side: number): CellView {
     const n = new Node(`c_${r}_${c}`) as CellView;
     n.layer = this.root.layer;
-    n.addComponent(UITransform).setContentSize(side, side);
+    const ui = n.addComponent(UITransform);
+    ui.setContentSize(side, side);
+    passThroughHit(ui);
     n.setPosition(x, y, 0);
     n.addComponent(UIOpacity).opacity = 255;
     n._gfx = n.addComponent(Graphics);
     n._side = side;
-    n._lbl = this.makeCenteredLabel(n, '', 28, Color.WHITE, side, side);
-    // 只在格上起手；移动/松手改走全局 input，否则拖出格会 CANCEL 只能落到邻格
-    n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
-      e.propagationStopped = true;
-      this.beginDrag(r, c, e);
-    });
+    n._lbl = this.makeCenteredLabel(n, '', 28, Color.WHITE, side, side, true);
     this.boardLayer!.addChild(n);
     return n;
   }
 
-  private bindDragInput() {
-    if (this.dragTracking) return;
-    this.dragTracking = true;
-    input.on(Input.EventType.TOUCH_MOVE, this.onDragInputMove, this);
-    input.on(Input.EventType.TOUCH_END, this.onDragInputEnd, this);
-    input.on(Input.EventType.TOUCH_CANCEL, this.onDragInputEnd, this);
+  private onBoardTouchStart(e: EventTouch) {
+    if (this.dragBusy || this.dragFrom || !this.board) return;
+    const hit = this.hitCellAtUI(e.getUILocation());
+    if (!hit) return;
+    const cell = this.board.getCell(hit.r, hit.c);
+    if (cell === null || 'obstacle' in cell) return;
+    this.dragFrom = { r: hit.r, c: hit.c };
+    const src = this.cellNodes[hit.r][hit.c];
+    const op = src.getComponent(UIOpacity);
+    if (op) op.opacity = 90;
+    this.spawnDragGhost(cell, e);
   }
 
-  private unbindDragInput() {
-    if (!this.dragTracking) return;
-    this.dragTracking = false;
-    input.off(Input.EventType.TOUCH_MOVE, this.onDragInputMove, this);
-    input.off(Input.EventType.TOUCH_END, this.onDragInputEnd, this);
-    input.off(Input.EventType.TOUCH_CANCEL, this.onDragInputEnd, this);
-  }
-
-  private onDragInputMove(e: EventTouch) {
+  private onBoardTouchMove(e: EventTouch) {
     if (!this.dragFrom || this.dragBusy) return;
     this.moveDragGhost(e);
   }
 
-  private onDragInputEnd(e: EventTouch) {
+  private onBoardTouchEnd(e: EventTouch) {
     if (!this.dragFrom || this.dragBusy) return;
-    this.unbindDragInput();
     this.finishDrag(e);
-  }
-
-  private beginDrag(r: number, c: number, e: EventTouch) {
-    if (!this.board || this.dragBusy || this.dragFrom) return;
-    const cell = this.board.getCell(r, c);
-    if (cell === null || 'obstacle' in cell) return;
-    this.dragFrom = { r, c };
-    const src = this.cellNodes[r][c];
-    const op = src.getComponent(UIOpacity);
-    if (op) op.opacity = 90;
-    this.spawnDragGhost(cell, e);
-    this.bindDragInput();
   }
 
   private spawnDragGhost(cell: Cell, e: EventTouch) {
@@ -314,10 +295,12 @@ export class GameApp extends Component {
     const side = this.cellSize - 12;
     const ghost = new Node('DragGhost');
     ghost.layer = this.root.layer;
-    ghost.addComponent(UITransform).setContentSize(side, side);
+    const ui = ghost.addComponent(UITransform);
+    ui.setContentSize(side, side);
+    passThroughHit(ui);
     const gfx = ghost.addComponent(Graphics);
     this.fillRoundRect(gfx, side, side, this.cellFill(cell), Color.WHITE, 14);
-    this.makeCenteredLabel(ghost, this.cellText(cell), 30, Color.WHITE, side, side);
+    this.makeCenteredLabel(ghost, this.cellText(cell), 30, Color.WHITE, side, side, true);
     ghost.setScale(1.12, 1.12, 1);
     this.root.addChild(ghost);
     this.dragGhost = ghost;
@@ -340,7 +323,6 @@ export class GameApp extends Component {
 
   private finishDrag(e: EventTouch) {
     if (!this.dragFrom || !this.board) {
-      this.unbindDragInput();
       this.clearDragGhost();
       this.dragFrom = null;
       this.paintBoard();
@@ -369,17 +351,13 @@ export class GameApp extends Component {
       return;
     }
 
-    this.dragBusy = true;
-    this.animateAlongPath(path, () => {
-      this.dragBusy = false;
-      if (!this.board) return;
-      const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
-      this.clearDragGhost();
-      this.paintBoard();
-      if (!result.ok) return;
-      this.refreshHud();
-      this.checkEnd();
-    });
+    // 先落子再短动画，避免按下后调度异常
+    const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
+    this.clearDragGhost();
+    this.paintBoard();
+    if (!result.ok) return;
+    this.refreshHud();
+    this.checkEnd();
   }
 
   private cellRootPos(r: number, c: number): Vec3 {
@@ -560,10 +538,13 @@ export class GameApp extends Component {
     color: Color,
     w: number,
     h: number,
+    hitThrough = false,
   ): Label {
     const txt = new Node('txt');
     txt.layer = parent.layer;
-    txt.addComponent(UITransform).setContentSize(w, h);
+    const ui = txt.addComponent(UITransform);
+    ui.setContentSize(w, h);
+    if (hitThrough) passThroughHit(ui);
     txt.setPosition(0, 0, 0);
     const label = txt.addComponent(Label);
     label.string = text;
