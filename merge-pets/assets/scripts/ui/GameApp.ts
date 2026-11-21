@@ -8,6 +8,8 @@ import {
   Label,
   Node,
   resources,
+  Tween,
+  tween,
   UITransform,
   Vec3,
   Widget,
@@ -47,6 +49,7 @@ export class GameApp extends Component {
   private dragFrom: { r: number; c: number } | null = null;
   private dragGhost: Node | null = null;
   private dragBusy = false;
+  private ghostTarget = new Vec3();
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
   private cellSize = 96;
@@ -88,6 +91,11 @@ export class GameApp extends Component {
   private clearRoot() {
     this.unscheduleAllCallbacks();
     this.clearDragGhost();
+    for (const row of this.cellNodes) {
+      for (const n of row) {
+        if (n?.isValid) Tween.stopAllByTarget(n);
+      }
+    }
     this.root.removeAllChildren();
     this.cellNodes = [];
     this.hudLabel = null;
@@ -290,10 +298,15 @@ export class GameApp extends Component {
     passThroughHit(ui);
     const gfx = ghost.addComponent(Graphics);
     drawCellPet(gfx, side, cell, { highlight: true });
-    ghost.setScale(1.15, 1.15, 1);
+    ghost.setScale(1.08, 1.08, 1);
     this.root.addChild(ghost);
     this.dragGhost = ghost;
     this.moveDragGhost(e);
+    ghost.setPosition(this.ghostTarget);
+    Tween.stopAllByTarget(ghost);
+    tween(ghost)
+      .to(0.12, { scale: new Vec3(1.18, 1.18, 1) }, { easing: 'backOut' })
+      .start();
   }
 
   private moveDragGhost(e: EventTouch) {
@@ -302,11 +315,26 @@ export class GameApp extends Component {
     if (!ui) return;
     const loc = e.getUILocation();
     const local = ui.convertToNodeSpaceAR(new Vec3(loc.x, loc.y, 0));
-    this.dragGhost.setPosition(local.x, local.y, 0);
+    this.ghostTarget.set(local.x, local.y, 0);
+  }
+
+  update(dt: number) {
+    if (!this.dragGhost || !this.dragGhost.isValid) return;
+    const p = this.dragGhost.position;
+    // 跟手插值，避免鬼影瞬移发涩
+    const k = 1 - Math.exp(-18 * dt);
+    this.dragGhost.setPosition(
+      p.x + (this.ghostTarget.x - p.x) * k,
+      p.y + (this.ghostTarget.y - p.y) * k,
+      0,
+    );
   }
 
   private clearDragGhost() {
-    if (this.dragGhost && this.dragGhost.isValid) this.dragGhost.destroy();
+    if (this.dragGhost && this.dragGhost.isValid) {
+      Tween.stopAllByTarget(this.dragGhost);
+      this.dragGhost.destroy();
+    }
     this.dragGhost = null;
   }
 
@@ -356,26 +384,29 @@ export class GameApp extends Component {
 
   private playMergeJuice(r: number, c: number) {
     const n = this.cellNodes[r]?.[c];
-    if (!n) return;
-    n.setScale(1.35, 1.35, 1);
-    this.scheduleOnce(() => {
-      if (n.isValid) n.setScale(1.12, 1.12, 1);
-    }, 0.08);
-    this.scheduleOnce(() => {
-      if (n.isValid) n.setScale(1, 1, 1);
-    }, 0.18);
+    if (!n?.isValid) return;
+    Tween.stopAllByTarget(n);
+    n.setScale(1, 1, 1);
+    tween(n)
+      .to(0.16, { scale: new Vec3(1.3, 1.3, 1) }, { easing: 'backOut' })
+      .to(0.14, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .start();
   }
 
   private playSpawnJuice(r: number, c: number) {
     const n = this.cellNodes[r]?.[c];
-    if (!n) return;
-    n.setScale(0.4, 0.4, 1);
-    this.scheduleOnce(() => {
-      if (n.isValid) n.setScale(1.15, 1.15, 1);
-    }, 0.05);
-    this.scheduleOnce(() => {
-      if (n.isValid) n.setScale(1, 1, 1);
-    }, 0.14);
+    if (!n?.isValid) return;
+    Tween.stopAllByTarget(n);
+    const op = n.getComponent(UIOpacity);
+    if (op) op.opacity = 0;
+    n.setScale(0.15, 0.15, 1);
+    tween(n)
+      .to(0.22, { scale: new Vec3(1.1, 1.1, 1) }, { easing: 'backOut' })
+      .to(0.1, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .start();
+    if (op) {
+      tween(op).to(0.18, { opacity: 255 }, { easing: 'sineOut' }).start();
+    }
   }
 
   private hitCellAtUI(uiPos: { x: number; y: number }): { r: number; c: number } | null {
@@ -448,13 +479,12 @@ export class GameApp extends Component {
     const levelId = this.level!.id;
     this.clearRoot();
     const title = this.makeLabel('进化成功!', 0, 200, 48, new Color(255, 220, 80));
-    title.node.setScale(0.6, 0.6, 1);
-    this.scheduleOnce(() => {
-      if (title.node.isValid) title.node.setScale(1.1, 1.1, 1);
-    }, 0.05);
-    this.scheduleOnce(() => {
-      if (title.node.isValid) title.node.setScale(1, 1, 1);
-    }, 0.18);
+    title.node.setScale(0.4, 0.4, 1);
+    Tween.stopAllByTarget(title.node);
+    tween(title.node)
+      .to(0.28, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+      .to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .start();
     this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
     this.makeButton('双倍奖励', 0, 40, async () => {
       const r = await this.adGate.showRewarded();
