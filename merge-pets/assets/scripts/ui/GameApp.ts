@@ -217,6 +217,7 @@ export class GameApp extends Component {
     Tween.stopAllByTarget(op);
     tween(n)
       .to(0.12, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'backOut' })
+      .delay(0.7)
       .to(0.55, { position: new Vec3(0, 180, 0) }, { easing: 'sineOut' })
       .call(() => {
         if (n.isValid) n.destroy();
@@ -224,7 +225,7 @@ export class GameApp extends Component {
       })
       .start();
     tween(op)
-      .delay(0.22)
+      .delay(0.82)
       .to(0.4, { opacity: 0 }, { easing: 'sineIn' })
       .start();
   }
