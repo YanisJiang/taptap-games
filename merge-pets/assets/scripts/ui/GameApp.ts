@@ -24,8 +24,12 @@ import {
   addCandy,
   breakWinStreak,
   claimAlbumCompleteBonus,
+  claimDailyAdReward,
+  claimDailyClearReward,
   countAlbumUnlocked,
+  ensureDailyChallenge,
   getCandy,
+  getDailyChallenge,
   getMaxUnlocked,
   getStars,
   getWinStreak,
@@ -74,6 +78,9 @@ export class GameApp extends Component {
   private lastStars: 1 | 2 | 3 = 1;
   private lastWinCandy = 0;
   private settleBoosted = false;
+  /** 是否正在打每日挑战 */
+  private dailyMode = false;
+  private lastDailyClearGain = 0;
   private cellSize = 96;
   private boardOriginX = 0;
   private boardOriginY = 0;
@@ -153,18 +160,42 @@ export class GameApp extends Component {
   private showMenu() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('合萌宠', 0, 280, 56, Color.WHITE);
+    const daily = ensureDailyChallenge();
+    this.makeLabel('合萌宠', 0, 300, 56, Color.WHITE);
     this.makeLabel(
       `糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}  ·  图鉴 ${countAlbumUnlocked()}/8`,
       0,
-      210,
-      22,
+      230,
+      20,
       new Color(255, 200, 120),
     );
-    this.makeLabel('短关好玩；图鉴与每日挑战给回访理由', 0, 165, 20, new Color(200, 220, 255));
-    this.makeLabel('不做体力。广告可选，不挡流程', 0, 130, 20, new Color(255, 190, 140));
-    this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
-    this.makeButton('图鉴', 0, -50, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
+    this.makeLabel(
+      daily.cleared
+        ? `今日挑战已通（关${daily.levelId}）`
+        : `今日挑战：关${daily.levelId}${daily.adClaimed ? '' : ' · 可领奖'}`,
+      0,
+      185,
+      20,
+      new Color(200, 220, 255),
+    );
+    this.makeLabel('糖紧缺；图鉴靠合成；每天回来打挑战', 0, 145, 18, new Color(255, 190, 140));
+    this.makeButton('开始', 0, 50, () => this.showSelect(), new Color(50, 140, 220), 240, 64);
+    this.makeButton(
+      daily.cleared ? '再打今日挑战' : '每日挑战',
+      0,
+      -30,
+      () => this.startDailyChallenge(),
+      new Color(200, 120, 50),
+      240,
+      64,
+    );
+    this.makeButton('图鉴', 0, -110, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
+  }
+
+  private startDailyChallenge() {
+    const daily = ensureDailyChallenge();
+    this.dailyMode = true;
+    this.startBattle(daily.levelId);
   }
 
   private showAlbum() {
@@ -308,7 +339,10 @@ export class GameApp extends Component {
         x,
         y,
         () => {
-          if (!locked) this.startBattle(id);
+          if (!locked) {
+            this.dailyMode = false;
+            this.startBattle(id);
+          }
         },
         locked ? new Color(70, 74, 86) : boss ? new Color(160, 80, 60) : new Color(55, 130, 210),
         cellW,
@@ -324,21 +358,9 @@ export class GameApp extends Component {
     this.clearRoot();
     this.mountBattleChrome();
     this.buildBoardUi();
-    this.discoverBoardAlbum();
     this.refreshHud();
     this.showGoalIntro();
     this.checkEnd();
-  }
-
-  private discoverBoardAlbum() {
-    if (!this.board) return;
-    const n = GameConfig.BOARD_SIZE;
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const cell = this.board.getCell(r, c);
-        if (cell && 'level' in cell) unlockAlbumPet(cell.level);
-      }
-    }
   }
 
   private mountBattleChrome() {
@@ -785,6 +807,11 @@ export class GameApp extends Component {
       this.lastStars = calcStars(this.board.getMovesLeft(), this.board.getMovesTotal());
       this.lastWinCandy = saveWin(this.level.id, this.lastStars);
       this.settleBoosted = false;
+      this.lastDailyClearGain = 0;
+      if (this.dailyMode) {
+        const d = claimDailyClearReward();
+        if (d.ok) this.lastDailyClearGain = d.gain;
+      }
       this.showSettle();
       return;
     }
@@ -804,44 +831,62 @@ export class GameApp extends Component {
       .start();
     this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
     this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 140, 24, new Color(255, 230, 140));
+    const parts: string[] = [];
+    if (this.lastWinCandy > 0) parts.push(`关卡+${this.lastWinCandy}`);
+    if (this.lastDailyClearGain > 0) parts.push(`每日+${this.lastDailyClearGain}`);
     const candyLine =
-      this.lastWinCandy > 0
-        ? `糖果 +${this.lastWinCandy}（总${getCandy()}） 连胜${getWinStreak()}`
-        : `重打无糖（升星才补差） 总${getCandy()} 连胜${getWinStreak()}`;
-    this.makeLabel(candyLine, 0, 90, 22, new Color(255, 200, 120));
+      parts.length > 0
+        ? `${parts.join(' ')}（总${getCandy()}） 连胜${getWinStreak()}`
+        : `无新关卡糖 总${getCandy()} 连胜${getWinStreak()}`;
+    this.makeLabel(candyLine, 0, 100, 20, new Color(255, 200, 120));
+
+    let btnY = 20;
     if (this.lastWinCandy > 0) {
       const extra = this.lastWinCandy * (GameConfig.SETTLE_AD_MULT - 1);
-      this.makeButton(`广告${GameConfig.SETTLE_AD_MULT}倍糖果`, 0, 10, async () => {
+      this.makeButton(`广告${GameConfig.SETTLE_AD_MULT}倍关卡糖`, 0, btnY, async () => {
         if (this.settleBoosted) {
-          this.makeLabel('本关已加成', 0, -300, 22, new Color(255, 180, 80));
+          this.toast('本关已加成');
           return;
         }
         const r = await this.adGate.showRewarded();
         if (r !== 'completed') {
-          this.makeLabel('未看完，无加成', 0, -300, 22, new Color(255, 180, 80));
+          this.toast('未看完，无加成');
           return;
         }
         addCandy(extra);
         this.settleBoosted = true;
-        this.makeLabel(
-          `${GameConfig.SETTLE_AD_MULT}倍再+${extra}（总 ${getCandy()}）`,
-          0,
-          -300,
-          22,
-          new Color(120, 255, 120),
-        );
+        this.toast(`${GameConfig.SETTLE_AD_MULT}倍再+${extra}（总${getCandy()}）`, new Color(120, 255, 120));
       });
-    } else {
-      this.makeLabel('无新糖果，三倍不可用', 0, 10, 22, new Color(160, 160, 170));
+      btnY -= 90;
     }
-    this.makeButton('下一关', 0, -100, async () => {
+    const daily = getDailyChallenge();
+    if (this.dailyMode && daily.cleared && !daily.adClaimed) {
+      this.makeButton(`广告再领每日(+${GameConfig.DAILY_AD_CANDY})`, 0, btnY, async () => {
+        const r = await this.adGate.showRewarded();
+        if (r !== 'completed') {
+          this.toast('未看完，无每日加成');
+          return;
+        }
+        const claim = claimDailyAdReward();
+        if (!claim.ok) {
+          this.toast('今日广告奖已领');
+          return;
+        }
+        this.toast(`每日广告+${claim.gain}（总${getCandy()}）`, new Color(120, 255, 120));
+      });
+      btnY -= 90;
+    }
+
+    this.makeButton('下一关', 0, -140, async () => {
       await this.adGate.showInterstitial(levelId);
+      this.dailyMode = false;
       const next = levelId + 1;
       if (next <= 25 && next <= getMaxUnlocked()) this.startBattle(next);
       else this.showSelect();
     });
-    this.makeButton('选关', 0, -220, async () => {
+    this.makeButton('选关', 0, -250, async () => {
       await this.adGate.showInterstitial(levelId);
+      this.dailyMode = false;
       this.showSelect();
     });
   }

@@ -43,4 +43,12 @@ export type ProgressData = {
   album: Record<string, boolean>;
   /** 图鉴集齐奖励是否已领 */
   albumCompleteClaimed: boolean;
+  /** 每日挑战日期 YYYY-MM-DD */
+  dailyDate: string;
+  /** 当日挑战关卡 id */
+  dailyLevelId: number;
+  /** 当日挑战是否已通关领奖 */
+  dailyCleared: boolean;
+  /** 当日挑战广告加成是否已领 */
+  dailyAdClaimed: boolean;
 };

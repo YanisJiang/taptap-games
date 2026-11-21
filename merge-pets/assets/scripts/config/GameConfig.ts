@@ -24,27 +24,31 @@ export const GameConfig = {
   /** 刷出 Lv2 的默认概率 */
   DEFAULT_SPAWN_LV2_CHANCE: 0.12,
 
-  /** 过关糖果：基础 + 关号×系数 + 星×系数 */
-  CANDY_BASE: 20,
-  CANDY_PER_LEVEL: 3,
-  CANDY_PER_STAR: 8,
+  /** 过关糖果：收紧，推进会花光 */
+  CANDY_BASE: 8,
+  CANDY_PER_LEVEL: 1,
+  CANDY_PER_STAR: 3,
   /** 连胜每层额外糖果（仅首次通关叠；封顶层数） */
-  CANDY_STREAK_BONUS: 12,
+  CANDY_STREAK_BONUS: 5,
   CANDY_STREAK_CAP: 5,
 
   /** 局内看广告加步（每关 1 次，免费） */
   HELP_AD_MOVES: 5,
 
-  /** 花糖果：加步 / 清最低阶 */
+  /** 花糖果：加步 / 清最低阶（高消耗） */
   CANDY_BUY_MOVES: 3,
-  CANDY_COST_MOVES: 35,
+  CANDY_COST_MOVES: 80,
   CANDY_CLEAR_COUNT: 3,
-  CANDY_COST_CLEAR: 45,
+  CANDY_COST_CLEAR: 100,
 
-  /** 图鉴：花糖解锁一只缺失；集齐奖励 */
-  ALBUM_UNLOCK_COST: 60,
-  ALBUM_COMPLETE_BONUS: 120,
+  /** 图鉴：仅合成收录；花糖补缺价高 */
+  ALBUM_UNLOCK_COST: 150,
+  ALBUM_COMPLETE_BONUS: 80,
 
   /** 结算可选广告：实发糖果的总倍数（已发 1 份，广告再补倍数-1） */
   SETTLE_AD_MULT: 3,
+
+  /** 每日挑战：当日首次通关 / 广告再领 */
+  DAILY_CLEAR_CANDY: 45,
+  DAILY_AD_CANDY: 35,
 };

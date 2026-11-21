@@ -11,7 +11,28 @@ function defaultData(): ProgressData {
     winStreak: 0,
     album: {},
     albumCompleteClaimed: false,
+    dailyDate: '',
+    dailyLevelId: 0,
+    dailyCleared: false,
+    dailyAdClaimed: false,
   };
+}
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+export function todayKey(now = new Date()): string {
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 export type StorageLike = {
@@ -84,6 +105,10 @@ export function loadProgress(): ProgressData {
     }
     if (!parsed.album || typeof parsed.album !== 'object') parsed.album = {};
     if (typeof parsed.albumCompleteClaimed !== 'boolean') parsed.albumCompleteClaimed = false;
+    if (typeof parsed.dailyDate !== 'string') parsed.dailyDate = '';
+    if (typeof parsed.dailyLevelId !== 'number') parsed.dailyLevelId = 0;
+    if (typeof parsed.dailyCleared !== 'boolean') parsed.dailyCleared = false;
+    if (typeof parsed.dailyAdClaimed !== 'boolean') parsed.dailyAdClaimed = false;
     return parsed;
   } catch {
     return defaultData();
@@ -237,7 +262,7 @@ export function listMissingAlbum(): PetLevel[] {
   return miss;
 }
 
-/** 合成/开局见到：收录图鉴；新收录返回 true */
+/** 仅合成收录图鉴；新收录返回 true */
 export function unlockAlbumPet(level: PetLevel): boolean {
   const key = String(level);
   const data = loadProgress();
@@ -283,4 +308,67 @@ export function claimAlbumCompleteBonus(): { ok: boolean; gain: number } {
 
 export function isAlbumCompleteClaimed(): boolean {
   return loadProgress().albumCompleteClaimed;
+}
+
+export type DailyChallengeInfo = {
+  date: string;
+  levelId: number;
+  cleared: boolean;
+  adClaimed: boolean;
+};
+
+/** 按日期生成/刷新每日挑战（从已通关池抽，否则用 1） */
+export function ensureDailyChallenge(now = new Date()): DailyChallengeInfo {
+  const data = loadProgress();
+  const date = todayKey(now);
+  if (data.dailyDate === date && data.dailyLevelId >= 1) {
+    return {
+      date,
+      levelId: data.dailyLevelId,
+      cleared: !!data.dailyCleared,
+      adClaimed: !!data.dailyAdClaimed,
+    };
+  }
+  const clearedIds: number[] = [];
+  for (const k of Object.keys(data.stars)) {
+    const id = Number(k);
+    if ((data.stars[k] ?? 0) > 0 && id >= 1) clearedIds.push(id);
+  }
+  const pool = clearedIds.length ? clearedIds.sort((a, b) => a - b) : [1];
+  const levelId = pool[hashStr(date) % pool.length]!;
+  data.dailyDate = date;
+  data.dailyLevelId = levelId;
+  data.dailyCleared = false;
+  data.dailyAdClaimed = false;
+  save(data);
+  return { date, levelId, cleared: false, adClaimed: false };
+}
+
+export function getDailyChallenge(): DailyChallengeInfo {
+  return ensureDailyChallenge();
+}
+
+/** 每日挑战首次通关领奖 */
+export function claimDailyClearReward(): { ok: boolean; gain: number; reason?: string } {
+  const info = ensureDailyChallenge();
+  if (info.cleared) return { ok: false, gain: 0, reason: 'done' };
+  const data = loadProgress();
+  data.dailyCleared = true;
+  const gain = GameConfig.DAILY_CLEAR_CANDY;
+  data.candy = (data.candy || 0) + gain;
+  save(data);
+  return { ok: true, gain };
+}
+
+/** 每日挑战广告再领（须已通关） */
+export function claimDailyAdReward(): { ok: boolean; gain: number; reason?: string } {
+  const info = ensureDailyChallenge();
+  if (!info.cleared) return { ok: false, gain: 0, reason: 'need_clear' };
+  if (info.adClaimed) return { ok: false, gain: 0, reason: 'done' };
+  const data = loadProgress();
+  data.dailyAdClaimed = true;
+  const gain = GameConfig.DAILY_AD_CANDY;
+  data.candy = (data.candy || 0) + gain;
+  save(data);
+  return { ok: true, gain };
 }
