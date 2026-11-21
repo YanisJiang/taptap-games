@@ -21,30 +21,18 @@ import { calcStars } from '../core/StarCalc';
 import { getMaxUnlocked, getStars, saveWin } from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
+import { drawCellPet } from './PetDraw';
 
 const { ccclass } = _decorator;
 
 type Screen = 'menu' | 'select' | 'battle' | 'settle' | 'fail';
-type CellView = Node & { _lbl?: Label; _gfx?: Graphics; _side?: number };
+type CellView = Node & { _gfx?: Graphics; _side?: number; _badge?: Label };
 
 /** 子节点不抢触控，事件落到 BoardLayer 上整段拖完 */
 function passThroughHit(ui: UITransform) {
   ui.hitTest = () => false;
 }
 
-const PET_COLORS: Record<number, Color> = {
-  1: new Color(90, 200, 110),
-  2: new Color(70, 170, 240),
-  3: new Color(250, 200, 60),
-  4: new Color(255, 130, 80),
-  5: new Color(190, 110, 255),
-  6: new Color(60, 220, 200),
-  7: new Color(240, 90, 140),
-  8: new Color(255, 210, 40),
-};
-const EMPTY_FILL = new Color(70, 78, 98);
-const EMPTY_STROKE = new Color(140, 150, 170);
-const OBSTACLE_FILL = new Color(45, 45, 55);
 const BOARD_BG = new Color(36, 42, 58);
 
 @ccclass('GameApp')
@@ -133,9 +121,9 @@ export class GameApp extends Component {
   private showMenu() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
-    this.makeLabel('合成/移动后会刷出新棋子', 0, 150, 22, new Color(200, 200, 200));
-    this.makeLabel('别让棋盘堵死', 0, 110, 22, new Color(255, 180, 120));
+    this.makeLabel('合萌宠', 0, 240, 56, Color.WHITE);
+    this.makeLabel('拖萌宠合成进化', 0, 170, 24, new Color(200, 220, 255));
+    this.makeLabel('每步会来新朋友，别堵死哦', 0, 125, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -263,7 +251,8 @@ export class GameApp extends Component {
     n.addComponent(UIOpacity).opacity = 255;
     n._gfx = n.addComponent(Graphics);
     n._side = side;
-    n._lbl = this.makeCenteredLabel(n, '', 28, Color.WHITE, side, side, true);
+    n._badge = this.makeCenteredLabel(n, '', 18, Color.WHITE, side * 0.35, side * 0.28, true);
+    n._badge.node.setPosition(side * 0.28, -side * 0.32, 0);
     this.boardLayer!.addChild(n);
     return n;
   }
@@ -300,9 +289,8 @@ export class GameApp extends Component {
     ui.setContentSize(side, side);
     passThroughHit(ui);
     const gfx = ghost.addComponent(Graphics);
-    this.fillRoundRect(gfx, side, side, this.cellFill(cell), Color.WHITE, 14);
-    this.makeCenteredLabel(ghost, this.cellText(cell), 30, Color.WHITE, side, side, true);
-    ghost.setScale(1.12, 1.12, 1);
+    drawCellPet(gfx, side, cell, { highlight: true });
+    ghost.setScale(1.15, 1.15, 1);
     this.root.addChild(ghost);
     this.dragGhost = ghost;
     this.moveDragGhost(e);
@@ -356,37 +344,38 @@ export class GameApp extends Component {
     this.clearDragGhost();
     this.paintBoard();
     if (!result.ok) return;
+    if (result.kind === 'merge') {
+      this.playMergeJuice(target.r, target.c);
+    }
+    if (this.board.lastSpawn) {
+      this.playSpawnJuice(this.board.lastSpawn.r, this.board.lastSpawn.c);
+    }
     this.refreshHud();
     this.checkEnd();
   }
 
-  private cellRootPos(r: number, c: number): Vec3 {
-    const lp = this.boardLayer?.position ?? new Vec3();
-    return new Vec3(
-      lp.x + this.boardOriginX + c * this.cellSize,
-      lp.y + this.boardOriginY - r * this.cellSize,
-      0,
-    );
+  private playMergeJuice(r: number, c: number) {
+    const n = this.cellNodes[r]?.[c];
+    if (!n) return;
+    n.setScale(1.35, 1.35, 1);
+    this.scheduleOnce(() => {
+      if (n.isValid) n.setScale(1.12, 1.12, 1);
+    }, 0.08);
+    this.scheduleOnce(() => {
+      if (n.isValid) n.setScale(1, 1, 1);
+    }, 0.18);
   }
 
-  private animateAlongPath(path: { r: number; c: number }[], done: () => void) {
-    if (!this.dragGhost || path.length < 2) {
-      done();
-      return;
-    }
-    const ghost = this.dragGhost;
-    let i = 0;
-    ghost.setPosition(this.cellRootPos(path[0].r, path[0].c));
-    const step = () => {
-      i += 1;
-      if (i >= path.length) {
-        done();
-        return;
-      }
-      ghost.setPosition(this.cellRootPos(path[i].r, path[i].c));
-      this.scheduleOnce(step, 0.045);
-    };
-    this.scheduleOnce(step, 0.02);
+  private playSpawnJuice(r: number, c: number) {
+    const n = this.cellNodes[r]?.[c];
+    if (!n) return;
+    n.setScale(0.4, 0.4, 1);
+    this.scheduleOnce(() => {
+      if (n.isValid) n.setScale(1.15, 1.15, 1);
+    }, 0.05);
+    this.scheduleOnce(() => {
+      if (n.isValid) n.setScale(1, 1, 1);
+    }, 0.14);
   }
 
   private hitCellAtUI(uiPos: { x: number; y: number }): { r: number; c: number } | null {
@@ -422,37 +411,25 @@ export class GameApp extends Component {
         const cell = this.board.getCell(r, c);
         const n = this.cellNodes[r][c];
         const dragging = this.dragFrom?.r === r && this.dragFrom?.c === c;
-        const justSpawned = spawn && spawn.r === r && spawn.c === c;
+        const justSpawned = !!(spawn && spawn.r === r && spawn.c === c);
         const op = n.getComponent(UIOpacity);
-        if (op) op.opacity = dragging ? 90 : 255;
+        if (op) op.opacity = dragging ? 100 : 255;
         const side = n._side ?? this.cellSize - 12;
         if (n._gfx) {
-          this.fillRoundRect(
-            n._gfx,
-            side,
-            side,
-            this.cellFill(cell),
-            justSpawned ? new Color(255, 240, 120) : dragging ? Color.WHITE : EMPTY_STROKE,
-            12,
-          );
+          drawCellPet(n._gfx, side, cell, { highlight: justSpawned, dim: dragging });
         }
-        const lbl = n._lbl!;
-        lbl.string = this.cellText(cell);
-        lbl.color = cell && 'level' in cell ? Color.WHITE : new Color(190, 200, 220);
+        if (n._badge) {
+          if (cell && 'level' in cell) {
+            n._badge.string = `${cell.level}`;
+            n._badge.color = Color.WHITE;
+          } else if (cell && 'obstacle' in cell) {
+            n._badge.string = '';
+          } else {
+            n._badge.string = '';
+          }
+        }
       }
     }
-  }
-
-  private cellText(cell: Cell): string {
-    if (cell === null) return '';
-    if ('obstacle' in cell) return '障';
-    return `L${cell.level}`;
-  }
-
-  private cellFill(cell: Cell): Color {
-    if (cell === null) return EMPTY_FILL;
-    if ('obstacle' in cell) return OBSTACLE_FILL;
-    return PET_COLORS[cell.level] ?? Color.WHITE;
   }
 
   private checkEnd() {
@@ -470,8 +447,15 @@ export class GameApp extends Component {
     this.screen = 'settle';
     const levelId = this.level!.id;
     this.clearRoot();
-    this.makeLabel('过关!', 0, 200, 48, new Color(255, 220, 80));
-    this.makeLabel(`${'*'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
+    const title = this.makeLabel('进化成功!', 0, 200, 48, new Color(255, 220, 80));
+    title.node.setScale(0.6, 0.6, 1);
+    this.scheduleOnce(() => {
+      if (title.node.isValid) title.node.setScale(1.1, 1.1, 1);
+    }, 0.05);
+    this.scheduleOnce(() => {
+      if (title.node.isValid) title.node.setScale(1, 1, 1);
+    }, 0.18);
+    this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 120, 40, new Color(255, 200, 0));
     this.makeButton('双倍奖励', 0, 40, async () => {
       const r = await this.adGate.showRewarded();
       if (r === 'completed') {
