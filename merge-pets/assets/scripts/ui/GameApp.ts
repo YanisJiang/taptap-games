@@ -4,6 +4,8 @@ import {
   Component,
   EventTouch,
   Graphics,
+  Input,
+  input,
   JsonAsset,
   Label,
   Node,
@@ -53,6 +55,9 @@ export class GameApp extends Component {
   private hudLabel: Label | null = null;
   private dragFrom: { r: number; c: number } | null = null;
   private dragGhost: Node | null = null;
+  /** 正在拖：用全局 input 跟手，避免拖出格子就 CANCEL 只落到邻格 */
+  private dragTracking = false;
+  private dragBusy = false;
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
   private cellSize = 96;
@@ -92,12 +97,18 @@ export class GameApp extends Component {
   }
 
   private clearRoot() {
+    this.unbindDragInput();
     this.clearDragGhost();
     this.root.removeAllChildren();
     this.cellNodes = [];
     this.hudLabel = null;
     this.dragFrom = null;
     this.boardLayer = null;
+    this.dragBusy = false;
+  }
+
+  onDestroy() {
+    this.unbindDragInput();
   }
 
   private loadLevelsThen(done: () => void) {
@@ -250,26 +261,44 @@ export class GameApp extends Component {
     n._gfx = n.addComponent(Graphics);
     n._side = side;
     n._lbl = this.makeCenteredLabel(n, '', 28, Color.WHITE, side, side);
+    // 只在格上起手；移动/松手改走全局 input，否则拖出格会 CANCEL 只能落到邻格
     n.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
       e.propagationStopped = true;
       this.beginDrag(r, c, e);
     });
-    n.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
-      e.propagationStopped = true;
-      this.moveDragGhost(e);
-    });
-    const finish = (e: EventTouch) => {
-      e.propagationStopped = true;
-      this.finishDrag(e);
-    };
-    n.on(Node.EventType.TOUCH_END, finish);
-    n.on(Node.EventType.TOUCH_CANCEL, finish);
     this.boardLayer!.addChild(n);
     return n;
   }
 
+  private bindDragInput() {
+    if (this.dragTracking) return;
+    this.dragTracking = true;
+    input.on(Input.EventType.TOUCH_MOVE, this.onDragInputMove, this);
+    input.on(Input.EventType.TOUCH_END, this.onDragInputEnd, this);
+    input.on(Input.EventType.TOUCH_CANCEL, this.onDragInputEnd, this);
+  }
+
+  private unbindDragInput() {
+    if (!this.dragTracking) return;
+    this.dragTracking = false;
+    input.off(Input.EventType.TOUCH_MOVE, this.onDragInputMove, this);
+    input.off(Input.EventType.TOUCH_END, this.onDragInputEnd, this);
+    input.off(Input.EventType.TOUCH_CANCEL, this.onDragInputEnd, this);
+  }
+
+  private onDragInputMove(e: EventTouch) {
+    if (!this.dragFrom || this.dragBusy) return;
+    this.moveDragGhost(e);
+  }
+
+  private onDragInputEnd(e: EventTouch) {
+    if (!this.dragFrom || this.dragBusy) return;
+    this.unbindDragInput();
+    this.finishDrag(e);
+  }
+
   private beginDrag(r: number, c: number, e: EventTouch) {
-    if (!this.board) return;
+    if (!this.board || this.dragBusy || this.dragFrom) return;
     const cell = this.board.getCell(r, c);
     if (cell === null || 'obstacle' in cell) return;
     this.dragFrom = { r, c };
@@ -277,6 +306,7 @@ export class GameApp extends Component {
     const op = src.getComponent(UIOpacity);
     if (op) op.opacity = 90;
     this.spawnDragGhost(cell, e);
+    this.bindDragInput();
   }
 
   private spawnDragGhost(cell: Cell, e: EventTouch) {
@@ -310,6 +340,7 @@ export class GameApp extends Component {
 
   private finishDrag(e: EventTouch) {
     if (!this.dragFrom || !this.board) {
+      this.unbindDragInput();
       this.clearDragGhost();
       this.dragFrom = null;
       this.paintBoard();
@@ -329,8 +360,7 @@ export class GameApp extends Component {
       return;
     }
 
-    // 先算整段路径，再跟手滑过去，最后落子（整次 1 步）
-    let path =
+    const path =
       this.board.findMergePath(from.r, from.c, target.r, target.c) ??
       this.board.findPathToEmpty(from.r, from.c, target.r, target.c);
     if (!path || path.length < 2) {
@@ -339,7 +369,9 @@ export class GameApp extends Component {
       return;
     }
 
+    this.dragBusy = true;
     this.animateAlongPath(path, () => {
+      this.dragBusy = false;
       if (!this.board) return;
       const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
       this.clearDragGhost();
