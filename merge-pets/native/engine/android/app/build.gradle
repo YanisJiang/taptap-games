@@ -21,8 +21,11 @@ android {
         applicationId APPLICATION_ID
         minSdkVersion PROP_MIN_SDK_VERSION
         targetSdkVersion PROP_TARGET_SDK_VERSION
-        versionCode 5
-        versionName "1.1.0"
+        versionCode 7
+        versionName "1.1.2"
+
+        // 桌面名；避免 Creator 把 proj/res 写回 merge-pets
+        resValue "string", "app_name", "形合"
 
         externalNativeBuild {
             cmake {

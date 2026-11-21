@@ -3,8 +3,6 @@ package com.cocos.game;
 import android.app.Activity;
 import android.util.Log;
 
-import androidx.annotation.NonNull;
-
 import com.taptap.sdk.compliance.TapTapCompliance;
 import com.taptap.sdk.compliance.TapTapComplianceCallback;
 import com.taptap.sdk.compliance.option.TapTapComplianceOptions;
@@ -172,7 +170,7 @@ public final class TapAuthBridge {
                     }
 
                     @Override
-                    public void onFail(@NonNull TapTapException exception) {
+                    public void onFail(TapTapException exception) {
                         Log.e(TAG, "login fail", exception);
                         result.set("failed");
                         done.countDown();
