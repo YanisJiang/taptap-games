@@ -39,6 +39,16 @@ public class AppActivity extends CocosActivity {
         return sInstance;
     }
 
+    /** 隐私不同意等场景：结束进程对应 Activity */
+    public static void exitApp() {
+        final AppActivity act = sInstance;
+        if (act == null) return;
+        act.runOnUiThread(() -> {
+            act.finishAffinity();
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

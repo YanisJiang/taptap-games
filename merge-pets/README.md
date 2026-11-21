@@ -50,7 +50,7 @@ npx tsx --test tests/board.test.ts tests/progress.test.ts
 3. `GameConfig.ADS_ENABLED = true`；开局可「稍后再说」，点激励时再要隐私同意后才 init 广告
 4. `GameConfig.TAP_AUTH_ENABLED = true`：真机走 Tap 登录 + 合规实名（开发者中心已开登录/暂无版号）；编辑器自动跳过
 5. `GameConfig.PRIVACY_POLICY_URL`：填与商店一致的隐私政策 https 链接（开局「查看隐私政策」）
-6. 启动顺序：隐私+广告同意 → 实名 → 健康忠告（含适龄）→ 主菜单
+6. 启动顺序：隐私+广告同意（不同意则退出）→ 实名 → 健康忠告（CADPA 适龄图）→ 主菜单
 7. 资质过审前只能测「测试」媒体/广告位；正式变现需改为正式并开启开关
 
 ## Android 构建

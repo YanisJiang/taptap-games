@@ -17,6 +17,9 @@ import {
   director,
   UIOpacity,
   sys,
+  game,
+  SpriteFrame,
+  native,
 } from 'cc';
 import { AudioBus } from '../core/AudioBus';
 import { Board } from '../core/Board';
@@ -119,7 +122,7 @@ export class GameApp extends Component {
 
   /**
    * 首次：隐私 + 广告一并同意（同一页）。
-   * 稍后再说不永久关广告；点激励时再问。
+   * 不同意则退出，不可进入游戏。
    */
   private bootAfterPrivacy() {
     if (hasPrivacyConsent()) {
@@ -131,7 +134,7 @@ export class GameApp extends Component {
     this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 320, 44, Color.WHITE);
     this.makeLabel('用户协议与隐私 / 广告说明', 0, 240, 26, new Color(200, 220, 255));
     this.makeWrapLabel(
-      '为提供游戏服务、账号登录/实名及广告（激励/插屏），需联网并处理相关设备与广告标识信息。\n点击「同意并继续」即表示你已阅读并同意隐私政策，并同意我们向你展示广告。\n稍后再说仍可试玩；领取广告奖励时会再询问。',
+      '为提供游戏服务、账号登录/实名及广告（激励/插屏），需联网并处理相关设备与广告标识信息。\n点击「同意并继续」即表示你已阅读并同意隐私政策，并同意我们向你展示广告。\n若不同意，将无法进入游戏。',
       0,
       80,
       18,
@@ -161,17 +164,33 @@ export class GameApp extends Component {
       64,
     );
     this.makeButton(
-      '稍后再说',
+      '不同意并退出',
       0,
       -240,
-      () => {
-        setPrivacyConsent(false);
-        this.bootAfterAuth();
-      },
+      () => this.exitApp(),
       UI_PALETTE.muted,
       260,
       56,
     );
+  }
+
+  private exitApp() {
+    try {
+      game.end();
+    } catch {
+      /* ignore */
+    }
+    if (sys.isNative && sys.os === sys.OS.ANDROID) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const ref = (native as any)?.reflection?.callStaticMethod;
+        if (typeof ref === 'function') {
+          ref('com/cocos/game/AppActivity', 'exitApp', '()V');
+        }
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   private openPrivacyPolicy() {
@@ -203,31 +222,42 @@ export class GameApp extends Component {
     });
   }
 
-  /** 健康游戏忠告 + 适龄提示（每次冷启动进主菜单前） */
+  /** 健康游戏忠告 + CADPA 适龄图（每次冷启动进主菜单前） */
   private bootHealthTip() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('健康游戏忠告', 0, 280, 32, Color.WHITE);
+    this.makeLabel('健康游戏忠告', 0, 360, 32, Color.WHITE);
     this.makeWrapLabel(
       '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
       0,
-      120,
+      200,
       20,
       new Color(210, 215, 230),
       600,
       160,
     );
-    this.makeLabel(
-      `适龄提示：${GameConfig.AGE_RATING_TIP}`,
-      0,
-      -20,
-      24,
-      new Color(120, 220, 180),
-    );
+    const ageNode = new Node('AgeRating');
+    ageNode.layer = this.root.layer;
+    ageNode.addComponent(UITransform).setContentSize(160, 200);
+    ageNode.setPosition(0, -20, 0);
+    const spr = ageNode.addComponent(Sprite);
+    spr.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.root.addChild(ageNode);
+    resources.load('ui/age_rating_8/spriteFrame', SpriteFrame, (err, sf) => {
+      if (!err && sf && ageNode.isValid) {
+        spr.spriteFrame = sf;
+        const ui = ageNode.getComponent(UITransform)!;
+        const tw = 140;
+        const th = Math.round((sf.height / Math.max(1, sf.width)) * tw);
+        ui.setContentSize(tw, th);
+      } else if (ageNode.isValid) {
+        this.makeLabel(`适龄提示：${GameConfig.AGE_RATING_TIP}`, 0, -20, 24, new Color(120, 220, 180));
+      }
+    });
     this.makeButton(
       '知道了',
       0,
-      -120,
+      -200,
       () => this.showMenu(),
       UI_PALETTE.primary,
       260,
@@ -281,8 +311,8 @@ export class GameApp extends Component {
         lab.overflow = Label.Overflow.RESIZE_HEIGHT;
         n.addComponent(UITransform).setContentSize(600, size * 3);
       };
-      mk('看广告领奖励需先同意隐私政策与广告说明', 80, 24, Color.WHITE);
-      mk('与开局同意同一事项；同意后才会请求广告', 20, 18, new Color(180, 190, 210));
+      mk('需先同意隐私政策与广告说明才能看广告', 80, 24, Color.WHITE);
+      mk('不同意则无法领取广告奖励', 20, 18, new Color(180, 190, 210));
       const addBtn = (title: string, y: number, color: Color, fn: () => void) => {
         const n = new Node(title);
         n.layer = layer.layer;
@@ -314,7 +344,7 @@ export class GameApp extends Component {
         setPrivacyConsent(true);
         void this.adGate.showRewarded().then(resolve);
       });
-      addBtn('先不了', -140, UI_PALETTE.muted, () => resolve('skipped'));
+      addBtn('取消', -140, UI_PALETTE.muted, () => resolve('skipped'));
     });
   }
 
