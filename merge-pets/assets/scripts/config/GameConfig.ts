@@ -7,7 +7,7 @@ export const GameConfig = {
   SOUND_ENABLED: true,
 
   /** 主界面显示调试解锁（正式包请改 false） */
-  DEV_CHEATS: true,
+  DEV_CHEATS: false,
 
   /** 调试一键解锁到该关（含），下一关可进 = 该值+1 */
   DEV_UNLOCK_THROUGH: 100,

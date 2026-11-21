@@ -165,39 +165,37 @@ export const FeedbackJuice = {
 
     starsLabel.string = '';
     this.fadeInLabel(starsLabel, 0);
-    let delay = 0.18;
+    // 单链依次亮星：禁止在回调里 stopAllByTarget，否则会掐掉后续星
+    const starNode = starsLabel.node;
+    Tween.stopAllByTarget(starNode);
+    starNode.setScale(1, 1, 1);
+    let starSeq = tween(starNode).delay(0.18);
     for (let i = 1; i <= stars; i++) {
       const count = i;
-      tween(starsLabel.node)
-        .delay(delay)
+      starSeq = starSeq
         .call(() => {
           if (!starsLabel.node?.isValid) return;
           starsLabel.string = '★'.repeat(count);
           AudioBus.play('star', 0.7 + count * 0.1, 1 + (count - 1) * 0.06);
-          const n = starsLabel.node;
-          Tween.stopAllByTarget(n);
-          n.setScale(0.7, 0.7, 1);
-          tween(n)
-            .to(0.1, { scale: new Vec3(1.15, 1.15, 1) }, { easing: 'backOut' })
-            .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
-            .start();
+          starsLabel.node.setScale(0.7, 0.7, 1);
         })
-        .start();
-      delay += 0.16;
+        .to(0.1, { scale: new Vec3(1.15, 1.15, 1) }, { easing: 'backOut' })
+        .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' });
+      if (i < stars) starSeq = starSeq.delay(0.06);
     }
     if (stars >= 3) {
-      tween(starsLabel.node)
-        .delay(delay)
-        .call(() => AudioBus.play('mergeBig', 0.55))
-        .start();
+      starSeq = starSeq.call(() => AudioBus.play('mergeBig', 0.55));
     }
+    starSeq.start();
+    // 0.18 + stars*(0.1+0.08) + (stars-1)*0.06
+    const starDone = 0.18 + stars * 0.18 + Math.max(0, stars - 1) * 0.06;
 
     scoreLabel.string = `本关得分 0`;
-    this.fadeInLabel(scoreLabel, delay);
-    this.countUpScore(scoreLabel, score, delay + 0.05);
+    this.fadeInLabel(scoreLabel, starDone);
+    this.countUpScore(scoreLabel, score, starDone + 0.05);
 
     candyLabel.string = candyText;
-    this.fadeInLabel(candyLabel, delay + 0.28);
+    this.fadeInLabel(candyLabel, starDone + 0.28);
   },
 
   onFail(titleNode: Node): void {
