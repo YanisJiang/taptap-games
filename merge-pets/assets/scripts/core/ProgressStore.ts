@@ -4,7 +4,7 @@ import type { ProgressData } from './Types';
 const KEY = 'merge_pets_progress_v1';
 
 function defaultData(): ProgressData {
-  return { stars: {}, lastInterstitialAt: 0 };
+  return { stars: {}, lastInterstitialAt: 0, candy: 0 };
 }
 
 export type StorageLike = {
@@ -65,6 +65,9 @@ export function loadProgress(): ProgressData {
       return defaultData();
     }
     if (typeof parsed.lastInterstitialAt !== 'number') parsed.lastInterstitialAt = 0;
+    if (typeof parsed.candy !== 'number' || !Number.isFinite(parsed.candy) || parsed.candy < 0) {
+      parsed.candy = 0;
+    }
     return parsed;
   } catch {
     return defaultData();
@@ -75,12 +78,37 @@ function save(data: ProgressData): void {
   storage.setItem(KEY, JSON.stringify(data));
 }
 
-export function saveWin(levelId: number, stars: number): void {
+export function getCandy(): number {
+  return loadProgress().candy;
+}
+
+export function calcWinCandy(levelId: number, stars: number): number {
+  const s = Math.min(3, Math.max(1, stars));
+  return (
+    GameConfig.CANDY_BASE +
+    levelId * GameConfig.CANDY_PER_LEVEL +
+    s * GameConfig.CANDY_PER_STAR
+  );
+}
+
+export function addCandy(amount: number): number {
+  if (amount <= 0) return getCandy();
+  const data = loadProgress();
+  data.candy = (data.candy || 0) + amount;
+  save(data);
+  return data.candy;
+}
+
+/** 通关存星并发放糖果；返回本关基础糖果（供双倍） */
+export function saveWin(levelId: number, stars: number): number {
   const data = loadProgress();
   const key = String(levelId);
   const prev = data.stars[key] ?? 0;
   data.stars[key] = Math.max(prev, Math.min(3, Math.max(0, stars)));
+  const gain = calcWinCandy(levelId, stars);
+  data.candy = (data.candy || 0) + gain;
   save(data);
+  return gain;
 }
 
 export function getStars(levelId: number): 0 | 1 | 2 | 3 {

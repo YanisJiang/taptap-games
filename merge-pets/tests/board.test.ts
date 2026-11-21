@@ -224,6 +224,18 @@ describe('Board', () => {
     assert.equal(b.getScore(), 60);
   });
 
+  it('applyHelpMoves once per board', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    board[0][1] = { level: 1 };
+    const b = new Board(baseDef({ board, moves: 5, spawnPerPlay: 0 }));
+    assert.equal(b.applyHelpMoves(5).ok, true);
+    assert.equal(b.getMovesLeft(), 10);
+    assert.equal(b.getHelpUsed(), 1);
+    assert.equal(b.applyHelpMoves(5).ok, false);
+    assert.equal(b.getMovesLeft(), 10);
+  });
+
   it('does not spawn when already won', () => {
     const board = emptyBoard();
     board[0][0] = { level: 2 };

@@ -23,4 +23,12 @@ export const GameConfig = {
   DEFAULT_SPAWN_PER_PLAY: 1,
   /** 刷出 Lv2 的默认概率 */
   DEFAULT_SPAWN_LV2_CHANCE: 0.12,
+
+  /** 过关糖果：基础 + 关号×系数 + 星×系数 */
+  CANDY_BASE: 20,
+  CANDY_PER_LEVEL: 3,
+  CANDY_PER_STAR: 8,
+
+  /** 局内看广告加步（每关 1 次） */
+  HELP_AD_MOVES: 5,
 };

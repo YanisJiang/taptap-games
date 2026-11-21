@@ -35,6 +35,7 @@ export class Board {
   private movesLeft: number;
   private readonly movesTotal: number;
   private reviveUsed = 0;
+  private helpUsed = 0;
   private readonly def: LevelDef;
   private obstaclesCleared = 0;
   private readonly rng: () => number;
@@ -83,6 +84,19 @@ export class Board {
 
   getReviveUsed(): number {
     return this.reviveUsed;
+  }
+
+  getHelpUsed(): number {
+    return this.helpUsed;
+  }
+
+  /** 局内广告加步；每关限 1 次 */
+  applyHelpMoves(amount: number): { ok: boolean } {
+    if (this.helpUsed >= 1) return { ok: false };
+    if (amount <= 0) return { ok: false };
+    this.movesLeft += amount;
+    this.helpUsed += 1;
+    return { ok: true };
   }
 
   getObstaclesCleared(): number {

@@ -20,7 +20,13 @@ import { Board } from '../core/Board';
 import { createAdGate, IAdGate } from '../core/AdGate';
 import { getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { calcStars } from '../core/StarCalc';
-import { getMaxUnlocked, getStars, saveWin } from '../core/ProgressStore';
+import {
+  addCandy,
+  getCandy,
+  getMaxUnlocked,
+  getStars,
+  saveWin,
+} from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
 import { drawCellPet } from './PetDraw';
@@ -55,6 +61,8 @@ export class GameApp extends Component {
   private ghostTarget = new Vec3();
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
+  private lastWinCandy = 0;
+  private settleDoubled = false;
   private cellSize = 96;
   private boardOriginX = 0;
   private boardOriginY = 0;
@@ -135,16 +143,18 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 240, 56, Color.WHITE);
-    this.makeLabel('前5关教学，难度慢慢加', 0, 170, 24, new Color(200, 220, 255));
-    this.makeLabel('中后期有刷子压力和连击冲分', 0, 125, 20, new Color(255, 190, 140));
-    this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
+    this.makeLabel(`糖果 ${getCandy()}`, 0, 185, 26, new Color(255, 200, 120));
+    this.makeLabel('过关赚糖果，卡关可看广告求助', 0, 140, 22, new Color(200, 220, 255));
+    this.makeLabel('中后期步数紧，连击冲分更香', 0, 100, 20, new Color(255, 190, 140));
+    this.makeButton('开始', 0, 20, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
   private showSelect() {
     this.screen = 'select';
     this.clearRoot();
-    this.makeLabel('选关', 0, 540, 40, Color.WHITE);
-    this.makeButton('返回', 0, 470, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
+    this.makeLabel('选关', 0, 560, 40, Color.WHITE);
+    this.makeLabel(`糖果 ${getCandy()}`, 0, 510, 24, new Color(255, 200, 120));
+    this.makeButton('返回', 0, 450, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
     const unlocked = getMaxUnlocked();
     const cellW = 112;
     const cellH = 72;
@@ -152,7 +162,7 @@ export class GameApp extends Component {
     const gapY = 10;
     const cols = 5;
     const startX = -((cols - 1) * (cellW + gapX)) / 2;
-    const startY = 380;
+    const startY = 360;
     for (let id = 1; id <= 25; id++) {
       const col = (id - 1) % cols;
       const row = Math.floor((id - 1) / cols);
@@ -180,13 +190,46 @@ export class GameApp extends Component {
     this.board = new Board(this.level);
     this.screen = 'battle';
     this.clearRoot();
-    this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
-    this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
-    this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
+    this.mountBattleChrome();
     this.buildBoardUi();
     this.refreshHud();
     this.showGoalIntro();
     this.checkEnd();
+  }
+
+  private mountBattleChrome() {
+    this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
+    this.makeButton(
+      this.board && this.board.getHelpUsed() > 0
+        ? '已求助'
+        : `广告+${GameConfig.HELP_AD_MOVES}步`,
+      -250,
+      560,
+      () => {
+        void this.onHelpAd();
+      },
+      new Color(180, 100, 40),
+      160,
+      56,
+    );
+    this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
+    this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
+  }
+
+  private async onHelpAd() {
+    if (this.introLock || !this.board || this.screen !== 'battle') return;
+    if (this.board.getHelpUsed() > 0) {
+      this.makeLabel('本关已用过求助', 0, -280, 22, new Color(255, 180, 80));
+      return;
+    }
+    const r = await this.adGate.showRewarded();
+    if (r !== 'completed') {
+      this.makeLabel('未看完，无加步', 0, -280, 22, new Color(255, 180, 80));
+      return;
+    }
+    if (!this.board.applyHelpMoves(GameConfig.HELP_AD_MOVES).ok) return;
+    this.refreshHud();
+    this.makeLabel(`+${GameConfig.HELP_AD_MOVES} 步`, 0, -280, 24, new Color(120, 255, 120));
   }
 
   private formatGoals(): string {
@@ -529,7 +572,8 @@ export class GameApp extends Component {
     if (!this.board || !this.level) return;
     if (this.board.isWon()) {
       this.lastStars = calcStars(this.board.getMovesLeft(), this.board.getMovesTotal());
-      saveWin(this.level.id, this.lastStars);
+      this.lastWinCandy = saveWin(this.level.id, this.lastStars);
+      this.settleDoubled = false;
       this.showSettle();
       return;
     }
@@ -548,12 +592,33 @@ export class GameApp extends Component {
       .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
       .start();
     this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
-    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 120, 24, new Color(255, 230, 140));
-    this.makeButton('双倍奖励', 0, 20, async () => {
-      const r = await this.adGate.showRewarded();
-      if (r === 'completed') {
-        this.makeLabel('已领双倍(演示)', 0, -300, 22, new Color(120, 255, 120));
+    this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 140, 24, new Color(255, 230, 140));
+    this.makeLabel(
+      `获得糖果 +${this.lastWinCandy}（总 ${getCandy()}）`,
+      0,
+      90,
+      24,
+      new Color(255, 200, 120),
+    );
+    this.makeButton('广告双倍糖果', 0, 10, async () => {
+      if (this.settleDoubled) {
+        this.makeLabel('本关已双倍', 0, -300, 22, new Color(255, 180, 80));
+        return;
       }
+      const r = await this.adGate.showRewarded();
+      if (r !== 'completed') {
+        this.makeLabel('未看完，无双倍', 0, -300, 22, new Color(255, 180, 80));
+        return;
+      }
+      addCandy(this.lastWinCandy);
+      this.settleDoubled = true;
+      this.makeLabel(
+        `双倍 +${this.lastWinCandy}（总 ${getCandy()}）`,
+        0,
+        -300,
+        22,
+        new Color(120, 255, 120),
+      );
     });
     this.makeButton('下一关', 0, -100, async () => {
       await this.adGate.showInterstitial(levelId);
@@ -573,6 +638,7 @@ export class GameApp extends Component {
     const board = this.board!;
     this.clearRoot();
     this.makeLabel('失败', 0, 160, 48, new Color(255, 100, 100));
+    this.makeLabel('步数紧或盘面堵死时可看广告', 0, 100, 22, new Color(255, 200, 160));
     const left = level.maxRevives - board.getReviveUsed();
     if (left > 0) {
       this.makeButton(`看广告复活(${left})`, 0, 40, async () => {
@@ -586,9 +652,7 @@ export class GameApp extends Component {
         this.level = level;
         this.screen = 'battle';
         this.clearRoot();
-        this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
-        this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
-        this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
+        this.mountBattleChrome();
         this.buildBoardUi();
         this.refreshHud();
         this.checkEnd();

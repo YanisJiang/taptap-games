@@ -133,158 +133,159 @@ const levels = [
     spawnPerPlay: 1,
     spawnLv2Chance: 0,
   }),
-  // 5 刷子下冲 Lv4
+  // 5 刷子下冲 Lv4（开始收步数）
   L(5, [[2, 2, 1], [2, 3, 1], [3, 3, 2]], {
-    moves: 40,
-    goals: [{ type: 'reachLevel', level: 4, count: 1 }],
-    spawnPerPlay: 1,
-    spawnLv2Chance: 0,
-  }),
-
-  // —— 6～8 入门：稳定刷 + Lv4 ——
-  L(6, [[1, 2, 1], [1, 3, 1], [4, 2, 1], [4, 3, 1]], {
-    moves: 42,
+    moves: 28,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.05,
   }),
-  L(7, [[2, 1, 2], [2, 2, 1], [2, 4, 1]], {
-    moves: 44,
+
+  // —— 6～8 入门：稳定刷 + Lv4，步数偏紧 ——
+  L(6, [[1, 2, 1], [1, 3, 1], [4, 2, 1], [4, 3, 1]], {
+    moves: 30,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.08,
+    spawnLv2Chance: 0.1,
+  }),
+  L(7, [[2, 1, 2], [2, 2, 1], [2, 4, 1]], {
+    moves: 28,
+    goals: [{ type: 'reachLevel', level: 4, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.12,
   }),
   L(8, [[0, 0, 1], [0, 1, 1], [5, 4, 1], [5, 5, 1]], {
-    moves: 46,
+    moves: 26,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.1,
+    spawnLv2Chance: 0.14,
   }),
 
-  // —— 9～12 分置加压：角落/对边开局，Lv4 → Lv5 ——
+  // —— 9～12 分置加压：Lv4 → Lv5 ——
   L(9, [[0, 0, 1], [0, 1, 1], [5, 4, 1], [5, 5, 1]], {
-    moves: 48,
+    moves: 28,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.08,
+    spawnLv2Chance: 0.14,
   }),
   L(10, [[0, 2, 2], [0, 3, 1], [5, 2, 1], [5, 3, 1]], {
-    moves: 50,
-    goals: [{ type: 'reachLevel', level: 4, count: 1 }],
+    moves: 30,
+    goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.1,
+    spawnLv2Chance: 0.15,
   }),
   L(11, [[1, 0, 1], [1, 5, 1], [4, 0, 2], [4, 5, 2]], {
-    moves: 52,
+    moves: 32,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.12,
+    spawnLv2Chance: 0.16,
   }),
   L(12, [[0, 0, 2], [0, 5, 2], [5, 0, 1], [5, 5, 1]], {
-    moves: 54,
+    moves: 30,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.12,
+    spawnLv2Chance: 0.18,
   }),
 
-  // —— 13～15 中盘 Lv5（先巩固合成，再冲分）——
+  // —— 13～15 中盘 Lv5 ——
   L(13, [[1, 1, 2], [1, 2, 2], [4, 3, 1], [4, 4, 1]], {
-    moves: 55,
+    moves: 32,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.12,
+    spawnLv2Chance: 0.18,
   }),
   L(14, [[0, 1, 1], [0, 2, 1], [3, 3, 3]], {
-    moves: 56,
+    moves: 30,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.15,
+    spawnLv2Chance: 0.2,
   }),
   L(15, [[2, 1, 2], [2, 3, 2], [4, 4, 1], [3, 1, 1]], {
-    moves: 58,
+    moves: 34,
     goals: [{ type: 'reachLevel', level: 5, count: 2 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.15,
+    spawnLv2Chance: 0.2,
+    maxRevives: 1,
   }),
 
-  // —— 16～17 变奏：学会连击冲分 ——
+  // —— 16～17 冲分（门槛抬高）——
   L(16, [[2, 2, 1], [2, 3, 1], [3, 2, 1]], {
-    moves: 40,
-    goals: [{ type: 'score', count: 200 }],
-    spawnPerPlay: 1,
-    spawnLv2Chance: 0.12,
-  }),
-  L(17, [[2, 1, 1], [2, 2, 1], [2, 4, 2]], {
-    moves: 48,
-    goals: [{ type: 'score', count: 360 }],
+    moves: 28,
+    goals: [{ type: 'score', count: 280 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.15,
+  }),
+  L(17, [[2, 1, 1], [2, 2, 1], [2, 4, 2]], {
+    moves: 30,
+    goals: [{ type: 'score', count: 480 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.18,
     maxRevives: 1,
   }),
 
   // —— 18～22 高压：Lv6 + 双刷 ——
   L(18, [[0, 0, 1], [0, 1, 1], [5, 5, 3]], {
-    moves: 58,
+    moves: 36,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.18,
+    spawnLv2Chance: 0.22,
     maxRevives: 1,
-    reviveValue: 8,
+    reviveValue: 6,
   }),
   L(19, [[1, 2, 2], [1, 3, 2], [4, 2, 1]], {
-    moves: 55,
+    moves: 34,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.2,
+    spawnLv2Chance: 0.22,
     maxRevives: 1,
   }),
   L(20, [[2, 2, 3], [2, 3, 3]], {
-    moves: 52,
+    moves: 32,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.2,
+    spawnLv2Chance: 0.24,
     maxRevives: 1,
   }),
   L(21, [[1, 2, 1], [1, 3, 1], [4, 2, 1]], {
-    moves: 48,
+    moves: 28,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 2,
-    spawnLv2Chance: 0.15,
+    spawnLv2Chance: 0.18,
     maxRevives: 1,
-    reviveValue: 8,
+    reviveValue: 6,
   }),
   L(22, [[0, 0, 2], [0, 1, 2], [5, 4, 2], [5, 5, 2]], {
-    moves: 55,
+    moves: 32,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
-    spawnPerPlay: 1,
-    spawnLv2Chance: 0.22,
-    maxRevives: 1,
-    reviveValue: 8,
-  }),
-
-  // —— 23～25 终局 Lv6～7 ——
-  L(23, [[2, 2, 4], [2, 3, 4]], {
-    moves: 50,
-    goals: [{ type: 'reachLevel', level: 6, count: 1 }],
-    spawnPerPlay: 1,
-    spawnLv2Chance: 0.22,
-    maxRevives: 1,
-  }),
-  L(24, [[1, 1, 3], [1, 2, 3], [4, 3, 2]], {
-    moves: 58,
-    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.25,
     maxRevives: 1,
-    reviveValue: 10,
+    reviveValue: 6,
   }),
-  L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3], [0, 5, 2]], {
-    moves: 60,
+
+  // —— 23～25 终局 ——
+  L(23, [[2, 2, 4], [2, 3, 4]], {
+    moves: 30,
+    goals: [{ type: 'reachLevel', level: 6, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.25,
+    maxRevives: 1,
+  }),
+  L(24, [[1, 1, 3], [1, 2, 3], [4, 3, 2]], {
+    moves: 36,
     goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
     spawnLv2Chance: 0.28,
     maxRevives: 1,
-    reviveValue: 10,
+    reviveValue: 8,
+  }),
+  L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3], [0, 5, 2]], {
+    moves: 36,
+    goals: [{ type: 'reachLevel', level: 7, count: 1 }],
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.3,
+    maxRevives: 1,
+    reviveValue: 8,
   }),
 ];
 

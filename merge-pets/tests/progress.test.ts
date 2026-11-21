@@ -6,6 +6,9 @@ import {
   loadProgress,
   saveWin,
   getStars,
+  getCandy,
+  addCandy,
+  calcWinCandy,
   getMaxUnlocked,
   canShowInterstitial,
   markInterstitialShown,
@@ -42,6 +45,23 @@ describe('ProgressStore', () => {
     saveWin(1, 3);
     assert.equal(getStars(1), 3);
     assert.equal(getMaxUnlocked(), 2);
+  });
+
+  it('grants candy on win and supports double grant', () => {
+    const gain = saveWin(2, 2);
+    assert.equal(gain, calcWinCandy(2, 2));
+    assert.equal(getCandy(), gain);
+    addCandy(gain);
+    assert.equal(getCandy(), gain * 2);
+  });
+
+  it('migrates missing candy field to 0', () => {
+    mem['merge_pets_progress_v1'] = JSON.stringify({
+      stars: { '1': 1 },
+      lastInterstitialAt: 0,
+    });
+    assert.equal(loadProgress().candy, 0);
+    assert.equal(getCandy(), 0);
   });
 
   it('skips interstitial for early levels and cooldown', () => {
