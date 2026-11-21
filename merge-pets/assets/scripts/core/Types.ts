@@ -33,6 +33,8 @@ export type ProgressData = {
   stars: Record<string, number>;
   /** 上次插屏展示时间戳 ms */
   lastInterstitialAt: number;
-  /** 糖果货币；看广告双倍 / 过关获得 */
+  /** 糖果货币；看广告双倍 / 过关获得 / 局内花费 */
   candy: number;
+  /** 连续通关数；放弃/回选关清零，广告复活与求助不打断 */
+  winStreak: number;
 };

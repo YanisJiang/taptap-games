@@ -8,7 +8,10 @@ import {
   getStars,
   getCandy,
   addCandy,
+  spendCandy,
   calcWinCandy,
+  getWinStreak,
+  breakWinStreak,
   getMaxUnlocked,
   canShowInterstitial,
   markInterstitialShown,
@@ -49,10 +52,27 @@ describe('ProgressStore', () => {
 
   it('grants candy on win and supports double grant', () => {
     const gain = saveWin(2, 2);
-    assert.equal(gain, calcWinCandy(2, 2));
+    assert.equal(gain, calcWinCandy(2, 2, 1));
     assert.equal(getCandy(), gain);
+    assert.equal(getWinStreak(), 1);
     addCandy(gain);
     assert.equal(getCandy(), gain * 2);
+  });
+
+  it('streak bonus grows then abandon resets', () => {
+    const g1 = saveWin(1, 1);
+    const g2 = saveWin(2, 1);
+    assert.equal(getWinStreak(), 2);
+    assert.ok(g2 > g1);
+    breakWinStreak();
+    assert.equal(getWinStreak(), 0);
+  });
+
+  it('spendCandy fails when short', () => {
+    assert.equal(spendCandy(10), false);
+    addCandy(20);
+    assert.equal(spendCandy(15), true);
+    assert.equal(getCandy(), 5);
   });
 
   it('migrates missing candy field to 0', () => {
@@ -61,6 +81,7 @@ describe('ProgressStore', () => {
       lastInterstitialAt: 0,
     });
     assert.equal(loadProgress().candy, 0);
+    assert.equal(loadProgress().winStreak, 0);
     assert.equal(getCandy(), 0);
   });
 

@@ -22,10 +22,13 @@ import { getLevel, setLevels, validateLevels } from '../core/LevelLoader';
 import { calcStars } from '../core/StarCalc';
 import {
   addCandy,
+  breakWinStreak,
   getCandy,
   getMaxUnlocked,
   getStars,
+  getWinStreak,
   saveWin,
+  spendCandy,
 } from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
@@ -142,10 +145,10 @@ export class GameApp extends Component {
   private showMenu() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('合萌宠', 0, 240, 56, Color.WHITE);
-    this.makeLabel(`糖果 ${getCandy()}`, 0, 185, 26, new Color(255, 200, 120));
-    this.makeLabel('过关赚糖果，卡关可看广告求助', 0, 140, 22, new Color(200, 220, 255));
-    this.makeLabel('中后期步数紧，连击冲分更香', 0, 100, 20, new Color(255, 190, 140));
+    this.makeLabel('合萌宠', 0, 250, 56, Color.WHITE);
+    this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 190, 24, new Color(255, 200, 120));
+    this.makeLabel('糖果可买加步/清杂；广告免费保连胜', 0, 145, 20, new Color(200, 220, 255));
+    this.makeLabel('放弃重开会打断连胜加成', 0, 110, 20, new Color(255, 190, 140));
     this.makeButton('开始', 0, 20, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -153,7 +156,7 @@ export class GameApp extends Component {
     this.screen = 'select';
     this.clearRoot();
     this.makeLabel('选关', 0, 560, 40, Color.WHITE);
-    this.makeLabel(`糖果 ${getCandy()}`, 0, 510, 24, new Color(255, 200, 120));
+    this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 510, 22, new Color(255, 200, 120));
     this.makeButton('返回', 0, 450, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
     const unlocked = getMaxUnlocked();
     const cellW = 112;
@@ -198,10 +201,21 @@ export class GameApp extends Component {
   }
 
   private mountBattleChrome() {
-    this.makeButton('放弃', 250, 560, () => this.showSelect(), new Color(50, 140, 220), 140, 56);
+    this.makeButton(
+      '放弃',
+      250,
+      560,
+      () => {
+        breakWinStreak();
+        this.showSelect();
+      },
+      new Color(50, 140, 220),
+      140,
+      56,
+    );
     this.makeButton(
       this.board && this.board.getHelpUsed() > 0
-        ? '已求助'
+        ? '已广告求助'
         : `广告+${GameConfig.HELP_AD_MOVES}步`,
       -250,
       560,
@@ -209,27 +223,80 @@ export class GameApp extends Component {
         void this.onHelpAd();
       },
       new Color(180, 100, 40),
-      160,
+      168,
       56,
     );
-    this.hudLabel = this.makeLabel('', 0, 500, 22, Color.WHITE);
-    this.scoreLabel = this.makeLabel('', 0, 460, 26, new Color(255, 230, 120));
+    this.makeButton(
+      `糖+${GameConfig.CANDY_BUY_MOVES}步(${GameConfig.CANDY_COST_MOVES})`,
+      -250,
+      490,
+      () => this.onCandyBuyMoves(),
+      new Color(160, 90, 160),
+      168,
+      52,
+    );
+    this.makeButton(
+      `糖清杂(${GameConfig.CANDY_COST_CLEAR})`,
+      250,
+      490,
+      () => this.onCandyClear(),
+      new Color(160, 90, 160),
+      168,
+      52,
+    );
+    this.hudLabel = this.makeLabel('', 0, 430, 22, Color.WHITE);
+    this.scoreLabel = this.makeLabel('', 0, 395, 24, new Color(255, 230, 120));
+  }
+
+  private toast(msg: string, color = new Color(255, 180, 80)) {
+    this.makeLabel(msg, 0, -300, 22, color);
   }
 
   private async onHelpAd() {
     if (this.introLock || !this.board || this.screen !== 'battle') return;
     if (this.board.getHelpUsed() > 0) {
-      this.makeLabel('本关已用过求助', 0, -280, 22, new Color(255, 180, 80));
+      this.toast('本关广告求助已用');
       return;
     }
     const r = await this.adGate.showRewarded();
     if (r !== 'completed') {
-      this.makeLabel('未看完，无加步', 0, -280, 22, new Color(255, 180, 80));
+      this.toast('未看完，无加步');
       return;
     }
     if (!this.board.applyHelpMoves(GameConfig.HELP_AD_MOVES).ok) return;
     this.refreshHud();
-    this.makeLabel(`+${GameConfig.HELP_AD_MOVES} 步`, 0, -280, 24, new Color(120, 255, 120));
+    this.toast(`广告 +${GameConfig.HELP_AD_MOVES} 步（连胜保留）`, new Color(120, 255, 120));
+  }
+
+  private onCandyBuyMoves() {
+    if (this.introLock || !this.board || this.screen !== 'battle') return;
+    if (!spendCandy(GameConfig.CANDY_COST_MOVES)) {
+      this.toast(`糖果不足（需${GameConfig.CANDY_COST_MOVES}，现有${getCandy()}）`);
+      return;
+    }
+    this.board.addMoves(GameConfig.CANDY_BUY_MOVES);
+    this.refreshHud();
+    this.toast(
+      `花糖 +${GameConfig.CANDY_BUY_MOVES} 步（剩${getCandy()}）`,
+      new Color(200, 255, 160),
+    );
+  }
+
+  private onCandyClear() {
+    if (this.introLock || !this.board || this.screen !== 'battle') return;
+    if (getCandy() < GameConfig.CANDY_COST_CLEAR) {
+      this.toast(`糖果不足（需${GameConfig.CANDY_COST_CLEAR}，现有${getCandy()}）`);
+      return;
+    }
+    const result = this.board.clearLowestPets(GameConfig.CANDY_CLEAR_COUNT);
+    if (!result.ok || result.cleared <= 0) {
+      this.toast('没有可清的萌宠');
+      return;
+    }
+    spendCandy(GameConfig.CANDY_COST_CLEAR);
+    this.paintBoard();
+    this.refreshHud();
+    this.toast(`清掉${result.cleared}只低阶（剩${getCandy()}）`, new Color(200, 255, 160));
   }
 
   private formatGoals(): string {
@@ -277,13 +344,13 @@ export class GameApp extends Component {
 
   private refreshHud() {
     if (!this.board || !this.level || !this.hudLabel) return;
-    this.hudLabel.string = `第${this.level.id}关  步数${this.board.getMovesLeft()}  ${this.formatGoals()}`;
+    this.hudLabel.string = `第${this.level.id}关  步${this.board.getMovesLeft()}  ${this.formatGoals()}`;
     if (this.scoreLabel) {
       const combo = this.board.getCombo();
       const gain = this.board.lastScoreGain;
       const comboTxt = combo > 1 ? `  连击x${combo}` : '';
       const gainTxt = gain > 0 ? `  +${gain}` : '';
-      this.scoreLabel.string = `分数 ${this.board.getScore()}${comboTxt}${gainTxt}`;
+      this.scoreLabel.string = `分${this.board.getScore()}${comboTxt}${gainTxt}  糖${getCandy()}  胜${getWinStreak()}`;
     }
   }
 
@@ -594,10 +661,10 @@ export class GameApp extends Component {
     this.makeLabel(`${'★'.repeat(this.lastStars)}`, 0, 210, 40, new Color(255, 200, 0));
     this.makeLabel(`本关得分 ${this.board?.getScore() ?? 0}`, 0, 140, 24, new Color(255, 230, 140));
     this.makeLabel(
-      `获得糖果 +${this.lastWinCandy}（总 ${getCandy()}）`,
+      `糖果 +${this.lastWinCandy}（总${getCandy()}） 连胜${getWinStreak()}`,
       0,
       90,
-      24,
+      22,
       new Color(255, 200, 120),
     );
     this.makeButton('广告双倍糖果', 0, 10, async () => {
@@ -658,7 +725,10 @@ export class GameApp extends Component {
         this.checkEnd();
       });
     }
-    this.makeButton('回选关', 0, -50, () => this.showSelect());
+    this.makeButton('回选关', 0, -50, () => {
+      breakWinStreak();
+      this.showSelect();
+    });
   }
 
   /** 标题文字：独立节点，居中 */

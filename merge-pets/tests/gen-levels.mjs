@@ -161,8 +161,8 @@ const levels = [
     spawnLv2Chance: 0.14,
   }),
 
-  // —— 9～12 分置加压：Lv4 → Lv5 ——
-  L(9, [[0, 0, 1], [0, 1, 1], [5, 4, 1], [5, 5, 1]], {
+  // —— 9～12 分置加压：Lv4 → Lv5（9 与 8 盘面必须不同）——
+  L(9, [[2, 1, 1], [2, 2, 2], [3, 4, 1], [4, 4, 1]], {
     moves: 28,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
@@ -246,11 +246,11 @@ const levels = [
     spawnLv2Chance: 0.24,
     maxRevives: 1,
   }),
-  L(21, [[1, 2, 1], [1, 3, 1], [4, 2, 1]], {
-    moves: 28,
+  L(21, [[1, 2, 1], [1, 3, 1], [4, 2, 1], [4, 3, 2]], {
+    moves: 32,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
-    spawnPerPlay: 2,
-    spawnLv2Chance: 0.18,
+    spawnPerPlay: 1,
+    spawnLv2Chance: 0.2,
     maxRevives: 1,
     reviveValue: 6,
   }),
@@ -271,19 +271,19 @@ const levels = [
     spawnLv2Chance: 0.25,
     maxRevives: 1,
   }),
-  L(24, [[1, 1, 3], [1, 2, 3], [4, 3, 2]], {
-    moves: 36,
+  L(24, [[1, 1, 3], [1, 2, 3], [4, 3, 2], [4, 4, 2]], {
+    moves: 48,
     goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.28,
+    spawnLv2Chance: 0.2,
     maxRevives: 1,
     reviveValue: 8,
   }),
   L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3], [0, 5, 2]], {
-    moves: 36,
+    moves: 50,
     goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.3,
+    spawnLv2Chance: 0.22,
     maxRevives: 1,
     reviveValue: 8,
   }),

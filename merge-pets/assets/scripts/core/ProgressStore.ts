@@ -4,7 +4,7 @@ import type { ProgressData } from './Types';
 const KEY = 'merge_pets_progress_v1';
 
 function defaultData(): ProgressData {
-  return { stars: {}, lastInterstitialAt: 0, candy: 0 };
+  return { stars: {}, lastInterstitialAt: 0, candy: 0, winStreak: 0 };
 }
 
 export type StorageLike = {
@@ -68,6 +68,13 @@ export function loadProgress(): ProgressData {
     if (typeof parsed.candy !== 'number' || !Number.isFinite(parsed.candy) || parsed.candy < 0) {
       parsed.candy = 0;
     }
+    if (
+      typeof parsed.winStreak !== 'number' ||
+      !Number.isFinite(parsed.winStreak) ||
+      parsed.winStreak < 0
+    ) {
+      parsed.winStreak = 0;
+    }
     return parsed;
   } catch {
     return defaultData();
@@ -82,13 +89,29 @@ export function getCandy(): number {
   return loadProgress().candy;
 }
 
-export function calcWinCandy(levelId: number, stars: number): number {
+export function getWinStreak(): number {
+  return loadProgress().winStreak;
+}
+
+/** 放弃 / 失败回选关：打断连胜 */
+export function breakWinStreak(): void {
+  const data = loadProgress();
+  if (data.winStreak === 0) return;
+  data.winStreak = 0;
+  save(data);
+}
+
+export function calcWinCandy(levelId: number, stars: number, streakAfter = 0): number {
   const s = Math.min(3, Math.max(1, stars));
-  return (
+  const base =
     GameConfig.CANDY_BASE +
     levelId * GameConfig.CANDY_PER_LEVEL +
-    s * GameConfig.CANDY_PER_STAR
+    s * GameConfig.CANDY_PER_STAR;
+  const streakLayers = Math.min(
+    GameConfig.CANDY_STREAK_CAP,
+    Math.max(0, streakAfter - 1),
   );
+  return base + streakLayers * GameConfig.CANDY_STREAK_BONUS;
 }
 
 export function addCandy(amount: number): number {
@@ -99,13 +122,23 @@ export function addCandy(amount: number): number {
   return data.candy;
 }
 
-/** 通关存星并发放糖果；返回本关基础糖果（供双倍） */
+export function spendCandy(amount: number): boolean {
+  if (amount <= 0) return true;
+  const data = loadProgress();
+  if ((data.candy || 0) < amount) return false;
+  data.candy = (data.candy || 0) - amount;
+  save(data);
+  return true;
+}
+
+/** 通关：连胜+1，按新连胜发糖；返回本关基础糖果（供双倍，含连胜加成） */
 export function saveWin(levelId: number, stars: number): number {
   const data = loadProgress();
   const key = String(levelId);
   const prev = data.stars[key] ?? 0;
   data.stars[key] = Math.max(prev, Math.min(3, Math.max(0, stars)));
-  const gain = calcWinCandy(levelId, stars);
+  data.winStreak = (data.winStreak || 0) + 1;
+  const gain = calcWinCandy(levelId, stars, data.winStreak);
   data.candy = (data.candy || 0) + gain;
   save(data);
   return gain;

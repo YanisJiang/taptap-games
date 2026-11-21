@@ -236,6 +236,22 @@ describe('Board', () => {
     assert.equal(b.getMovesLeft(), 10);
   });
 
+  it('clearLowestPets removes lowest levels first', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 3 };
+    board[0][1] = { level: 1 };
+    board[0][2] = { level: 2 };
+    board[1][0] = { level: 1 };
+    const b = new Board(baseDef({ board, moves: 5, spawnPerPlay: 0 }));
+    const r = b.clearLowestPets(2);
+    assert.equal(r.ok, true);
+    assert.equal(r.cleared, 2);
+    assert.equal(b.getCell(0, 1), null);
+    assert.equal(b.getCell(1, 0), null);
+    assert.deepEqual(b.getCell(0, 2), { level: 2 });
+    assert.deepEqual(b.getCell(0, 0), { level: 3 });
+  });
+
   it('does not spawn when already won', () => {
     const board = emptyBoard();
     board[0][0] = { level: 2 };

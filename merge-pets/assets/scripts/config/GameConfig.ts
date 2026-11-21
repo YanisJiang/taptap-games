@@ -28,7 +28,16 @@ export const GameConfig = {
   CANDY_BASE: 20,
   CANDY_PER_LEVEL: 3,
   CANDY_PER_STAR: 8,
+  /** 连胜每层额外糖果（封顶层数） */
+  CANDY_STREAK_BONUS: 6,
+  CANDY_STREAK_CAP: 5,
 
-  /** 局内看广告加步（每关 1 次） */
+  /** 局内看广告加步（每关 1 次，免费） */
   HELP_AD_MOVES: 5,
+
+  /** 花糖果：加步 / 清最低阶 */
+  CANDY_BUY_MOVES: 3,
+  CANDY_COST_MOVES: 35,
+  CANDY_CLEAR_COUNT: 3,
+  CANDY_COST_CLEAR: 45,
 };

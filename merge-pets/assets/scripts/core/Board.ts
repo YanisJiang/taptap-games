@@ -99,6 +99,32 @@ export class Board {
     return { ok: true };
   }
 
+  /** 花糖果加步（不占广告求助次数） */
+  addMoves(amount: number): void {
+    if (amount > 0) this.movesLeft += amount;
+  }
+
+  /** 清掉最低阶的若干只（堵盘回旋） */
+  clearLowestPets(count: number): { ok: boolean; cleared: number } {
+    if (count <= 0) return { ok: false, cleared: 0 };
+    const pets: { r: number; c: number; level: number }[] = [];
+    const n = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cell = this.cells[r][c];
+        if (isPet(cell)) pets.push({ r, c, level: cell.level });
+      }
+    }
+    if (!pets.length) return { ok: false, cleared: 0 };
+    pets.sort((a, b) => a.level - b.level || a.r - b.r || a.c - b.c);
+    const take = Math.min(count, pets.length);
+    for (let i = 0; i < take; i++) {
+      const p = pets[i];
+      this.cells[p.r][p.c] = null;
+    }
+    return { ok: true, cleared: take };
+  }
+
   getObstaclesCleared(): number {
     return this.obstaclesCleared;
   }

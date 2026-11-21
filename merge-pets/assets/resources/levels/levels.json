@@ -590,45 +590,29 @@
       "reviveValue": 6,
       "board": [
         [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
           {
             "level": 1
           },
           {
-            "level": 1
+            "level": 2
           },
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
-        ],
-        [
-          null,
-          null,
-          null,
           null,
           null,
           null
@@ -641,9 +625,25 @@
           {
             "level": 1
           },
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
           {
             "level": 1
-          }
+          },
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
         ]
       ],
       "goals": [
@@ -1456,7 +1456,7 @@
     },
     {
       "id": 21,
-      "moves": 28,
+      "moves": 32,
       "maxRevives": 1,
       "reviveMode": "addMoves",
       "reviveValue": 6,
@@ -1503,7 +1503,9 @@
           {
             "level": 1
           },
-          null,
+          {
+            "level": 2
+          },
           null,
           null
         ],
@@ -1523,8 +1525,8 @@
           "count": 1
         }
       ],
-      "spawnPerPlay": 2,
-      "spawnLv2Chance": 0.18
+      "spawnPerPlay": 1,
+      "spawnLv2Chance": 0.2
     },
     {
       "id": 22,
@@ -1672,7 +1674,7 @@
     },
     {
       "id": 24,
-      "moves": 36,
+      "moves": 48,
       "maxRevives": 1,
       "reviveMode": "addMoves",
       "reviveValue": 8,
@@ -1720,7 +1722,9 @@
           {
             "level": 2
           },
-          null,
+          {
+            "level": 2
+          },
           null
         ],
         [
@@ -1740,11 +1744,11 @@
         }
       ],
       "spawnPerPlay": 1,
-      "spawnLv2Chance": 0.28
+      "spawnLv2Chance": 0.2
     },
     {
       "id": 25,
-      "moves": 36,
+      "moves": 50,
       "maxRevives": 1,
       "reviveMode": "addMoves",
       "reviveValue": 8,
@@ -1814,7 +1818,7 @@
         }
       ],
       "spawnPerPlay": 1,
-      "spawnLv2Chance": 0.3
+      "spawnLv2Chance": 0.22
     }
   ]
 }
