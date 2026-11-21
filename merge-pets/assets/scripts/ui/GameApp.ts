@@ -207,26 +207,28 @@ export class GameApp extends Component {
       return;
     }
     this.introLock = true;
-    const label = this.makeLabel(`目标 ${goals}`, 0, 0, 40, new Color(255, 240, 160));
+    const label = this.makeLabel(`目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
     const n = label.node;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
-    op.opacity = 255;
-    n.setScale(0.8, 0.8, 1);
+    op.opacity = 0;
+    n.setScale(0.94, 0.94, 1);
     Tween.stopAllByTarget(n);
     Tween.stopAllByTarget(op);
+    // 淡入停稳 → 再上浮淡出，避免弹跳感
+    tween(op).to(0.28, { opacity: 255 }, { easing: 'sineOut' }).start();
     tween(n)
-      .to(0.12, { scale: new Vec3(1.06, 1.06, 1) }, { easing: 'backOut' })
-      .delay(0.7)
-      .to(0.55, { position: new Vec3(0, 180, 0) }, { easing: 'sineOut' })
+      .to(0.28, { scale: new Vec3(1, 1, 1) }, { easing: 'sineOut' })
+      .delay(0.85)
+      .to(0.7, { position: new Vec3(0, 200, 0) }, { easing: 'sineInOut' })
       .call(() => {
         if (n.isValid) n.destroy();
         this.introLock = false;
       })
       .start();
     tween(op)
-      .delay(0.82)
-      .to(0.4, { opacity: 0 }, { easing: 'sineIn' })
+      .delay(1.13)
+      .to(0.7, { opacity: 0 }, { easing: 'sineIn' })
       .start();
   }
 
