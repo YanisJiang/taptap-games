@@ -1,10 +1,17 @@
 import { GameConfig } from '../config/GameConfig';
-import type { ProgressData } from './Types';
+import type { PetLevel, ProgressData } from './Types';
 
 const KEY = 'merge_pets_progress_v1';
 
 function defaultData(): ProgressData {
-  return { stars: {}, lastInterstitialAt: 0, candy: 0, winStreak: 0 };
+  return {
+    stars: {},
+    lastInterstitialAt: 0,
+    candy: 0,
+    winStreak: 0,
+    album: {},
+    albumCompleteClaimed: false,
+  };
 }
 
 export type StorageLike = {
@@ -75,6 +82,8 @@ export function loadProgress(): ProgressData {
     ) {
       parsed.winStreak = 0;
     }
+    if (!parsed.album || typeof parsed.album !== 'object') parsed.album = {};
+    if (typeof parsed.albumCompleteClaimed !== 'boolean') parsed.albumCompleteClaimed = false;
     return parsed;
   } catch {
     return defaultData();
@@ -204,4 +213,74 @@ export function markInterstitialShown(nowMs = Date.now()): void {
   const data = loadProgress();
   data.lastInterstitialAt = nowMs;
   save(data);
+}
+
+export function isAlbumUnlocked(level: PetLevel): boolean {
+  return !!loadProgress().album[String(level)];
+}
+
+export function countAlbumUnlocked(): number {
+  const album = loadProgress().album;
+  let n = 0;
+  for (let lv = 1; lv <= GameConfig.MAX_PET_LEVEL; lv++) {
+    if (album[String(lv)]) n++;
+  }
+  return n;
+}
+
+export function listMissingAlbum(): PetLevel[] {
+  const album = loadProgress().album;
+  const miss: PetLevel[] = [];
+  for (let lv = 1; lv <= GameConfig.MAX_PET_LEVEL; lv++) {
+    if (!album[String(lv)]) miss.push(lv as PetLevel);
+  }
+  return miss;
+}
+
+/** 合成/开局见到：收录图鉴；新收录返回 true */
+export function unlockAlbumPet(level: PetLevel): boolean {
+  const key = String(level);
+  const data = loadProgress();
+  if (data.album[key]) return false;
+  data.album[key] = true;
+  save(data);
+  return true;
+}
+
+/** 花糖解锁一只最低缺失等级 */
+export function unlockAlbumWithCandy(): { ok: boolean; level?: PetLevel; reason?: string } {
+  const miss = listMissingAlbum();
+  if (!miss.length) return { ok: false, reason: 'complete' };
+  if (!spendCandy(GameConfig.ALBUM_UNLOCK_COST)) return { ok: false, reason: 'short' };
+  const level = miss[0];
+  unlockAlbumPet(level);
+  return { ok: true, level };
+}
+
+/** 广告解锁一只随机缺失（调用方已验证广告完成） */
+export function unlockAlbumWithAd(rng: () => number = Math.random): {
+  ok: boolean;
+  level?: PetLevel;
+  reason?: string;
+} {
+  const miss = listMissingAlbum();
+  if (!miss.length) return { ok: false, reason: 'complete' };
+  const level = miss[Math.floor(rng() * miss.length)]!;
+  unlockAlbumPet(level);
+  return { ok: true, level };
+}
+
+/** 集齐 8 阶领一次奖励 */
+export function claimAlbumCompleteBonus(): { ok: boolean; gain: number } {
+  if (countAlbumUnlocked() < GameConfig.MAX_PET_LEVEL) return { ok: false, gain: 0 };
+  const data = loadProgress();
+  if (data.albumCompleteClaimed) return { ok: false, gain: 0 };
+  data.albumCompleteClaimed = true;
+  data.candy = (data.candy || 0) + GameConfig.ALBUM_COMPLETE_BONUS;
+  save(data);
+  return { ok: true, gain: GameConfig.ALBUM_COMPLETE_BONUS };
+}
+
+export function isAlbumCompleteClaimed(): boolean {
+  return loadProgress().albumCompleteClaimed;
 }

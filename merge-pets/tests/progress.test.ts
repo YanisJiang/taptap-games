@@ -13,11 +13,18 @@ import {
   calcStarImproveCandy,
   getWinStreak,
   breakWinStreak,
+  unlockAlbumPet,
+  unlockAlbumWithCandy,
+  unlockAlbumWithAd,
+  countAlbumUnlocked,
+  claimAlbumCompleteBonus,
+  listMissingAlbum,
   getMaxUnlocked,
   canShowInterstitial,
   markInterstitialShown,
 } from '../assets/scripts/core/ProgressStore.ts';
 import { GameConfig } from '../assets/scripts/config/GameConfig.ts';
+import type { PetLevel } from '../assets/scripts/core/Types.ts';
 
 describe('StarCalc', () => {
   it('maps remaining ratio to stars', () => {
@@ -101,6 +108,25 @@ describe('ProgressStore', () => {
     assert.equal(loadProgress().candy, 0);
     assert.equal(loadProgress().winStreak, 0);
     assert.equal(getCandy(), 0);
+  });
+
+  it('album unlock by play, candy, ad; complete bonus once', () => {
+    assert.equal(unlockAlbumPet(1), true);
+    assert.equal(unlockAlbumPet(1), false);
+    assert.equal(countAlbumUnlocked(), 1);
+    addCandy(GameConfig.ALBUM_UNLOCK_COST);
+    const bought = unlockAlbumWithCandy();
+    assert.equal(bought.ok, true);
+    assert.equal(bought.level, 2);
+    const ad = unlockAlbumWithAd(() => 0);
+    assert.equal(ad.ok, true);
+    assert.ok(ad.level && ad.level >= 3);
+    for (let lv = 1; lv <= 8; lv++) unlockAlbumPet(lv as PetLevel);
+    assert.equal(listMissingAlbum().length, 0);
+    const claim = claimAlbumCompleteBonus();
+    assert.equal(claim.ok, true);
+    assert.equal(claim.gain, GameConfig.ALBUM_COMPLETE_BONUS);
+    assert.equal(claimAlbumCompleteBonus().ok, false);
   });
 
   it('skips interstitial for early levels and cooldown', () => {

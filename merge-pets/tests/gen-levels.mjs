@@ -77,6 +77,7 @@ function L(id, pets, opts = {}) {
     reviveValue = 6,
     spawnPerPlay = 1,
     spawnLv2Chance = 0.1,
+    boss = false,
   } = opts;
   const board = build(pets, obs);
   const def = {
@@ -89,6 +90,7 @@ function L(id, pets, opts = {}) {
     goals,
     spawnPerPlay,
     spawnLv2Chance,
+    ...(boss ? { boss: true } : {}),
   };
   if (!hasPlay(def.board)) throw new Error(`L${id} no opening play`);
   for (const g of def.goals) {
@@ -133,12 +135,13 @@ const levels = [
     spawnPerPlay: 1,
     spawnLv2Chance: 0,
   }),
-  // 5 刷子下冲 Lv4（开始收步数）
+  // 5 门神：刷子下冲 Lv4
   L(5, [[2, 2, 1], [2, 3, 1], [3, 3, 2]], {
-    moves: 28,
+    moves: 24,
     goals: [{ type: 'reachLevel', level: 4, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.05,
+    spawnLv2Chance: 0.08,
+    boss: true,
   }),
 
   // —— 6～8 入门：稳定刷 + Lv4，步数偏紧 ——
@@ -169,10 +172,11 @@ const levels = [
     spawnLv2Chance: 0.14,
   }),
   L(10, [[0, 2, 2], [0, 3, 1], [5, 2, 1], [5, 3, 1]], {
-    moves: 30,
+    moves: 26,
     goals: [{ type: 'reachLevel', level: 5, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.15,
+    spawnLv2Chance: 0.18,
+    boss: true,
   }),
   L(11, [[1, 0, 1], [1, 5, 1], [4, 0, 2], [4, 5, 2]], {
     moves: 32,
@@ -201,11 +205,12 @@ const levels = [
     spawnLv2Chance: 0.2,
   }),
   L(15, [[2, 1, 2], [2, 3, 2], [4, 4, 1], [3, 1, 1]], {
-    moves: 34,
+    moves: 30,
     goals: [{ type: 'reachLevel', level: 5, count: 2 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.2,
+    spawnLv2Chance: 0.22,
     maxRevives: 1,
+    boss: true,
   }),
 
   // —— 16～17 冲分（门槛抬高）——
@@ -240,11 +245,12 @@ const levels = [
     maxRevives: 1,
   }),
   L(20, [[2, 2, 3], [2, 3, 3]], {
-    moves: 32,
+    moves: 28,
     goals: [{ type: 'reachLevel', level: 6, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.24,
+    spawnLv2Chance: 0.26,
     maxRevives: 1,
+    boss: true,
   }),
   L(21, [[1, 2, 1], [1, 3, 1], [4, 2, 1], [4, 3, 2]], {
     moves: 32,
@@ -280,12 +286,13 @@ const levels = [
     reviveValue: 8,
   }),
   L(25, [[2, 1, 4], [2, 2, 4], [4, 4, 3], [0, 5, 2]], {
-    moves: 50,
+    moves: 42,
     goals: [{ type: 'reachLevel', level: 7, count: 1 }],
     spawnPerPlay: 1,
-    spawnLv2Chance: 0.22,
+    spawnLv2Chance: 0.24,
     maxRevives: 1,
     reviveValue: 8,
+    boss: true,
   }),
 ];
 

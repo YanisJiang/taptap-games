@@ -23,12 +23,20 @@ import { calcStars } from '../core/StarCalc';
 import {
   addCandy,
   breakWinStreak,
+  claimAlbumCompleteBonus,
+  countAlbumUnlocked,
   getCandy,
   getMaxUnlocked,
   getStars,
   getWinStreak,
+  isAlbumCompleteClaimed,
+  isAlbumUnlocked,
+  listMissingAlbum,
   saveWin,
   spendCandy,
+  unlockAlbumPet,
+  unlockAlbumWithAd,
+  unlockAlbumWithCandy,
 } from '../core/ProgressStore';
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
@@ -36,7 +44,7 @@ import { drawCellPet } from './PetDraw';
 
 const { ccclass } = _decorator;
 
-type Screen = 'menu' | 'select' | 'battle' | 'settle' | 'fail';
+type Screen = 'menu' | 'select' | 'album' | 'battle' | 'settle' | 'fail';
 type CellView = Node & { _gfx?: Graphics; _side?: number; _badge?: Label };
 
 /** 子节点不抢触控，事件落到 BoardLayer 上整段拖完 */
@@ -65,7 +73,7 @@ export class GameApp extends Component {
   private screen: Screen = 'menu';
   private lastStars: 1 | 2 | 3 = 1;
   private lastWinCandy = 0;
-  private settleDoubled = false;
+  private settleBoosted = false;
   private cellSize = 96;
   private boardOriginX = 0;
   private boardOriginY = 0;
@@ -145,11 +153,125 @@ export class GameApp extends Component {
   private showMenu() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('合萌宠', 0, 250, 56, Color.WHITE);
-    this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 190, 24, new Color(255, 200, 120));
-    this.makeLabel('首次通关才满额糖；重打仅升星补差', 0, 145, 20, new Color(200, 220, 255));
-    this.makeLabel('放弃打断连胜；广告求助可保连胜', 0, 110, 20, new Color(255, 190, 140));
-    this.makeButton('开始', 0, 20, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
+    this.makeLabel('合萌宠', 0, 280, 56, Color.WHITE);
+    this.makeLabel(
+      `糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}  ·  图鉴 ${countAlbumUnlocked()}/8`,
+      0,
+      210,
+      22,
+      new Color(255, 200, 120),
+    );
+    this.makeLabel('短关好玩；门神与图鉴给回访理由', 0, 165, 20, new Color(200, 220, 255));
+    this.makeLabel('不做体力。广告可选，不挡流程', 0, 130, 20, new Color(255, 190, 140));
+    this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
+    this.makeButton('图鉴', 0, -50, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
+  }
+
+  private showAlbum() {
+    this.screen = 'album';
+    this.clearRoot();
+    this.makeLabel('萌宠图鉴', 0, 560, 40, Color.WHITE);
+    this.makeLabel(
+      `已收录 ${countAlbumUnlocked()}/8  ·  糖果 ${getCandy()}`,
+      0,
+      510,
+      22,
+      new Color(255, 200, 120),
+    );
+    this.makeButton('返回', 0, 450, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
+    const cols = 4;
+    const cellW = 140;
+    const cellH = 100;
+    const gapX = 12;
+    const gapY = 14;
+    const startX = -((cols - 1) * (cellW + gapX)) / 2;
+    const startY = 340;
+    for (let lv = 1; lv <= 8; lv++) {
+      const col = (lv - 1) % cols;
+      const row = Math.floor((lv - 1) / cols);
+      const x = startX + col * (cellW + gapX);
+      const y = startY - row * (cellH + gapY);
+      const unlocked = isAlbumUnlocked(lv as PetLevel);
+      this.makeButton(
+        unlocked ? `Lv${lv}` : `Lv${lv}?`,
+        x,
+        y,
+        () => undefined,
+        unlocked ? new Color(60, 140, 100) : new Color(70, 74, 86),
+        cellW,
+        cellH,
+      );
+    }
+    const miss = listMissingAlbum();
+    if (miss.length) {
+      this.makeButton(
+        `花糖解锁(${GameConfig.ALBUM_UNLOCK_COST})`,
+        -150,
+        -80,
+        () => {
+          const r = unlockAlbumWithCandy();
+          if (!r.ok) {
+            this.toast(
+              r.reason === 'short'
+                ? `糖果不足（需${GameConfig.ALBUM_UNLOCK_COST}）`
+                : '图鉴已齐',
+            );
+            return;
+          }
+          this.toast(`收录 Lv${r.level}（剩${getCandy()}）`, new Color(120, 255, 160));
+          this.showAlbum();
+        },
+        new Color(160, 90, 160),
+        200,
+        56,
+      );
+      this.makeButton(
+        '广告解锁一只',
+        150,
+        -80,
+        () => {
+          void this.onAlbumAdUnlock();
+        },
+        new Color(180, 100, 40),
+        200,
+        56,
+      );
+    } else if (!isAlbumCompleteClaimed()) {
+      this.makeButton(
+        `领取集齐奖励(+${GameConfig.ALBUM_COMPLETE_BONUS})`,
+        0,
+        -80,
+        () => {
+          const r = claimAlbumCompleteBonus();
+          if (!r.ok) {
+            this.toast('已领取或未集齐');
+            return;
+          }
+          this.toast(`集齐奖励 +${r.gain}（总${getCandy()}）`, new Color(120, 255, 160));
+          this.showAlbum();
+        },
+        new Color(50, 160, 90),
+        320,
+        56,
+      );
+    } else {
+      this.makeLabel('图鉴已集齐，奖励已领', 0, -80, 22, new Color(160, 220, 160));
+    }
+  }
+
+  private async onAlbumAdUnlock() {
+    const rAd = await this.adGate.showRewarded();
+    if (rAd !== 'completed') {
+      this.toast('未看完，无解锁');
+      return;
+    }
+    const r = unlockAlbumWithAd();
+    if (!r.ok) {
+      this.toast('图鉴已齐');
+      return;
+    }
+    this.toast(`广告收录 Lv${r.level}`, new Color(120, 255, 160));
+    this.showAlbum();
   }
 
   private showSelect() {
@@ -173,7 +295,14 @@ export class GameApp extends Component {
       const y = startY - row * (cellH + gapY);
       const locked = id > unlocked;
       const stars = getStars(id);
-      const title = locked ? `${id}` : `${id} ${'*'.repeat(stars)}`;
+      let boss = false;
+      try {
+        boss = !!getLevel(id).boss;
+      } catch {
+        boss = id % 5 === 0;
+      }
+      const starTxt = locked ? '' : '*'.repeat(stars);
+      const title = locked ? `${id}` : boss ? `门${id}${starTxt}` : `${id} ${starTxt}`;
       this.makeButton(
         title,
         x,
@@ -181,7 +310,7 @@ export class GameApp extends Component {
         () => {
           if (!locked) this.startBattle(id);
         },
-        locked ? new Color(70, 74, 86) : new Color(55, 130, 210),
+        locked ? new Color(70, 74, 86) : boss ? new Color(160, 80, 60) : new Color(55, 130, 210),
         cellW,
         cellH,
       );
@@ -195,9 +324,21 @@ export class GameApp extends Component {
     this.clearRoot();
     this.mountBattleChrome();
     this.buildBoardUi();
+    this.discoverBoardAlbum();
     this.refreshHud();
     this.showGoalIntro();
     this.checkEnd();
+  }
+
+  private discoverBoardAlbum() {
+    if (!this.board) return;
+    const n = GameConfig.BOARD_SIZE;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cell = this.board.getCell(r, c);
+        if (cell && 'level' in cell) unlockAlbumPet(cell.level);
+      }
+    }
   }
 
   private mountBattleChrome() {
@@ -317,7 +458,8 @@ export class GameApp extends Component {
       return;
     }
     this.introLock = true;
-    const label = this.makeLabel(`目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
+    const bossTag = this.level?.boss ? '门神 ' : '';
+    const label = this.makeLabel(`${bossTag}目标 ${goals}`, 0, 20, 40, new Color(255, 240, 160));
     const n = label.node;
     let op = n.getComponent(UIOpacity);
     if (!op) op = n.addComponent(UIOpacity);
@@ -535,6 +677,9 @@ export class GameApp extends Component {
     if (result.kind === 'merge') {
       this.playMergeJuice(target.r, target.c);
       if (this.board.getCombo() >= 2) this.flashCombo();
+      if (unlockAlbumPet(result.newLevel)) {
+        this.toast(`图鉴新收录 Lv${result.newLevel}`, new Color(160, 255, 200));
+      }
     }
     if (this.board.lastSpawn) {
       this.playSpawnJuice(this.board.lastSpawn.r, this.board.lastSpawn.c);
@@ -640,7 +785,7 @@ export class GameApp extends Component {
     if (this.board.isWon()) {
       this.lastStars = calcStars(this.board.getMovesLeft(), this.board.getMovesTotal());
       this.lastWinCandy = saveWin(this.level.id, this.lastStars);
-      this.settleDoubled = false;
+      this.settleBoosted = false;
       this.showSettle();
       return;
     }
@@ -650,8 +795,15 @@ export class GameApp extends Component {
   private showSettle() {
     this.screen = 'settle';
     const levelId = this.level!.id;
+    const isBoss = !!this.level?.boss;
     this.clearRoot();
-    const title = this.makeLabel('进化成功!', 0, 320, 48, new Color(255, 220, 80));
+    const title = this.makeLabel(
+      isBoss ? '门神通过!' : '进化成功!',
+      0,
+      320,
+      48,
+      new Color(255, 220, 80),
+    );
     title.node.setScale(0.4, 0.4, 1);
     Tween.stopAllByTarget(title.node);
     tween(title.node)
@@ -666,20 +818,21 @@ export class GameApp extends Component {
         : `重打无糖（升星才补差） 总${getCandy()} 连胜${getWinStreak()}`;
     this.makeLabel(candyLine, 0, 90, 22, new Color(255, 200, 120));
     if (this.lastWinCandy > 0) {
-      this.makeButton('广告双倍糖果', 0, 10, async () => {
-        if (this.settleDoubled) {
-          this.makeLabel('本关已双倍', 0, -300, 22, new Color(255, 180, 80));
+      const extra = this.lastWinCandy * (GameConfig.SETTLE_AD_MULT - 1);
+      this.makeButton(`广告${GameConfig.SETTLE_AD_MULT}倍糖果`, 0, 10, async () => {
+        if (this.settleBoosted) {
+          this.makeLabel('本关已加成', 0, -300, 22, new Color(255, 180, 80));
           return;
         }
         const r = await this.adGate.showRewarded();
         if (r !== 'completed') {
-          this.makeLabel('未看完，无双倍', 0, -300, 22, new Color(255, 180, 80));
+          this.makeLabel('未看完，无加成', 0, -300, 22, new Color(255, 180, 80));
           return;
         }
-        addCandy(this.lastWinCandy);
-        this.settleDoubled = true;
+        addCandy(extra);
+        this.settleBoosted = true;
         this.makeLabel(
-          `双倍 +${this.lastWinCandy}（总 ${getCandy()}）`,
+          `${GameConfig.SETTLE_AD_MULT}倍再+${extra}（总 ${getCandy()}）`,
           0,
           -300,
           22,
@@ -687,7 +840,7 @@ export class GameApp extends Component {
         );
       });
     } else {
-      this.makeLabel('无新糖果，双倍不可用', 0, 10, 22, new Color(160, 160, 170));
+      this.makeLabel('无新糖果，三倍不可用', 0, 10, 22, new Color(160, 160, 170));
     }
     this.makeButton('下一关', 0, -100, async () => {
       await this.adGate.showInterstitial(levelId);

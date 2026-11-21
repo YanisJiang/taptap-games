@@ -26,6 +26,8 @@ export type LevelDef = {
   spawnPerPlay?: number;
   /** 刷子时出现 Lv2 的概率 0～1 */
   spawnLv2Chance?: number;
+  /** 章末门神关（每 5 关） */
+  boss?: boolean;
 };
 
 export type ProgressData = {
@@ -33,8 +35,12 @@ export type ProgressData = {
   stars: Record<string, number>;
   /** 上次插屏展示时间戳 ms */
   lastInterstitialAt: number;
-  /** 糖果货币；看广告双倍 / 过关获得 / 局内花费 */
+  /** 糖果货币；看广告三倍 / 过关获得 / 局内花费 / 图鉴 */
   candy: number;
   /** 连续通关数；放弃/回选关清零，广告复活与求助不打断 */
   winStreak: number;
+  /** 图鉴：萌宠等级 "1"～"8" 是否已收录 */
+  album: Record<string, boolean>;
+  /** 图鉴集齐奖励是否已领 */
+  albumCompleteClaimed: boolean;
 };

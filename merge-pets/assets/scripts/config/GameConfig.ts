@@ -40,4 +40,11 @@ export const GameConfig = {
   CANDY_COST_MOVES: 35,
   CANDY_CLEAR_COUNT: 3,
   CANDY_COST_CLEAR: 45,
+
+  /** 图鉴：花糖解锁一只缺失；集齐奖励 */
+  ALBUM_UNLOCK_COST: 60,
+  ALBUM_COMPLETE_BONUS: 120,
+
+  /** 结算可选广告：实发糖果的总倍数（已发 1 份，广告再补倍数-1） */
+  SETTLE_AD_MULT: 3,
 };
