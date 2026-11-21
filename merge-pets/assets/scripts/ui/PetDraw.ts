@@ -20,6 +20,8 @@ const MARK = new Color(28, 34, 48);
 
 /** UI 冷色调板（菜单/按钮） */
 export const UI_PALETTE = {
+  /** 全屏底：深青灰，贴近棋盘，避免纯黑调试感 */
+  screenBg: new Color(22, 28, 42),
   primary: new Color(45, 125, 210),
   daily: new Color(35, 155, 165),
   album: new Color(95, 105, 185),

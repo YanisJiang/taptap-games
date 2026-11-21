@@ -222,24 +222,15 @@ export class GameApp extends Component {
     });
   }
 
-  /** 健康游戏忠告 + CADPA 适龄图（每次冷启动进主菜单前） */
+  /** 健康游戏忠告 + CADPA 适龄图（角标小图，每次冷启动进主菜单前） */
   private bootHealthTip() {
     this.screen = 'menu';
     this.clearRoot();
-    this.makeLabel('健康游戏忠告', 0, 360, 32, Color.WHITE);
-    this.makeWrapLabel(
-      '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-      0,
-      200,
-      20,
-      new Color(210, 215, 230),
-      600,
-      160,
-    );
+    // 右上角小适龄标
     const ageNode = new Node('AgeRating');
     ageNode.layer = this.root.layer;
-    ageNode.addComponent(UITransform).setContentSize(160, 200);
-    ageNode.setPosition(0, -20, 0);
+    ageNode.addComponent(UITransform).setContentSize(72, 90);
+    ageNode.setPosition(280, 520, 0);
     const spr = ageNode.addComponent(Sprite);
     spr.sizeMode = Sprite.SizeMode.CUSTOM;
     this.root.addChild(ageNode);
@@ -247,13 +238,22 @@ export class GameApp extends Component {
       if (!err && sf && ageNode.isValid) {
         spr.spriteFrame = sf;
         const ui = ageNode.getComponent(UITransform)!;
-        const tw = 140;
+        const tw = 72;
         const th = Math.round((sf.height / Math.max(1, sf.width)) * tw);
         ui.setContentSize(tw, th);
-      } else if (ageNode.isValid) {
-        this.makeLabel(`适龄提示：${GameConfig.AGE_RATING_TIP}`, 0, -20, 24, new Color(120, 220, 180));
       }
     });
+
+    this.makeLabel('健康游戏忠告', 0, 220, 34, Color.WHITE);
+    this.makeWrapLabel(
+      '抵制不良游戏，拒绝盗版游戏。\n注意自我保护，谨防受骗上当。\n适度游戏益脑，沉迷游戏伤身。\n合理安排时间，享受健康生活。',
+      0,
+      40,
+      22,
+      new Color(210, 215, 230),
+      560,
+      220,
+    );
     this.makeButton(
       '知道了',
       0,
@@ -295,7 +295,7 @@ export class GameApp extends Component {
       layer.layer = this.root.layer;
       this.root.addChild(layer);
       const bg = layer.addComponent(Graphics);
-      bg.fillColor = new Color(20, 24, 36, 230);
+      bg.fillColor = new Color(18, 24, 36, 236);
       bg.rect(-360, -640, 720, 1280);
       bg.fill();
       const mk = (text: string, y: number, size: number, color: Color) => {
@@ -373,7 +373,35 @@ export class GameApp extends Component {
     w.isAlignTop = w.isAlignBottom = w.isAlignLeft = w.isAlignRight = true;
     w.top = w.bottom = w.left = w.right = 0;
     canvas.addChild(this.root);
+    this.paintScreenBg();
     FeedbackJuice.attach(this.root);
+  }
+
+  /** 全屏深青灰底（菜单/合规/局内统一，避免纯黑） */
+  private paintScreenBg() {
+    let bg = this.root.getChildByName('ScreenBg');
+    if (!bg || !bg.isValid) {
+      bg = new Node('ScreenBg');
+      bg.layer = this.root.layer;
+      bg.addComponent(UITransform).setContentSize(
+        GameConfig.DESIGN_WIDTH,
+        GameConfig.DESIGN_HEIGHT,
+      );
+      bg.setPosition(0, 0, 0);
+      bg.addComponent(Graphics);
+      this.root.insertChild(bg, 0);
+    }
+    const gfx = bg.getComponent(Graphics)!;
+    gfx.clear();
+    const w = GameConfig.DESIGN_WIDTH;
+    const h = GameConfig.DESIGN_HEIGHT;
+    gfx.fillColor = UI_PALETTE.screenBg;
+    gfx.rect(-w / 2, -h / 2, w, h);
+    gfx.fill();
+    // 轻径向感：中心略亮一圈（贴近棋盘区）
+    gfx.fillColor = new Color(32, 40, 58, 90);
+    gfx.circle(0, 40, 280);
+    gfx.fill();
   }
 
   private clearRoot() {
@@ -392,6 +420,7 @@ export class GameApp extends Component {
     this.boardLayer = null;
     this.dragBusy = false;
     this.introLock = false;
+    this.paintScreenBg();
     FeedbackJuice.attach(this.root);
   }
 
