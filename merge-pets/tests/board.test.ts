@@ -33,13 +33,26 @@ describe('Board', () => {
     assert.equal(b.getMovesLeft(), 4);
   });
 
-  it('rejects diagonal merge', () => {
+  it('rejects adjacent-only merge API for diagonal, but path merge may succeed', () => {
     const board = emptyBoard();
     board[0][0] = { level: 1 };
     board[1][1] = { level: 1 };
     const b = new Board(baseDef({ board }));
     assert.equal(b.canMerge(0, 0, 1, 1), false);
-    assert.equal(b.tryMerge(0, 0, 1, 1).ok, false);
+    // 对角可通过空格绕到邻格再合成
+    assert.equal(b.tryPlay(0, 0, 1, 1).ok, true);
+  });
+
+  it('rejects merge when obstacle blocks all approaches', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 1 };
+    board[0][2] = { level: 1 };
+    board[0][1] = { obstacle: true };
+    board[1][0] = { obstacle: true };
+    board[1][1] = { obstacle: true };
+    board[1][2] = { obstacle: true };
+    const b = new Board(baseDef({ board }));
+    assert.equal(b.tryPlay(0, 0, 0, 2).ok, false);
   });
 
   it('wins when reachLevel goal met', () => {
