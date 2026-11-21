@@ -1,47 +1,20 @@
-import { ImageAsset, SpriteFrame, Texture2D, resources } from 'cc';
 import type { PetLevel } from './Types';
+import type { SpriteFrame } from 'cc';
 
-const frames: Partial<Record<PetLevel, SpriteFrame>> = {};
-
-function frameFromImage(img: ImageAsset): SpriteFrame {
-  const tex = new Texture2D();
-  tex.image = img;
-  const sf = new SpriteFrame();
-  sf.texture = tex;
-  return sf;
-}
-
-function loadLevel(level: PetLevel, done: () => void): void {
-  resources.load(`textures/pets/lv${level}/spriteFrame`, SpriteFrame, (err, sf) => {
-    if (!err && sf) {
-      frames[level] = sf;
-      done();
-      return;
-    }
-    resources.load(`textures/pets/lv${level}`, ImageAsset, (e2, img) => {
-      if (!e2 && img) frames[level] = frameFromImage(img);
-      done();
-    });
-  });
-}
-
-/** Kenney Animal Pack Round：lv1～8 贴图缓存 */
+/**
+ * 几何视觉轮：弃用 Kenney 萌宠贴图，棋子/图鉴走 PetDraw 矢量。
+ * preload 仍立即回调，避免卡住启动链。
+ */
 export const PetAssets = {
   preload(done: () => void): void {
-    let left = 8;
-    for (let lv = 1; lv <= 8; lv++) {
-      loadLevel(lv as PetLevel, () => {
-        left -= 1;
-        if (left <= 0) done();
-      });
-    }
+    done();
   },
 
-  get(level: PetLevel): SpriteFrame | null {
-    return frames[level] ?? null;
+  get(_level: PetLevel): SpriteFrame | null {
+    return null;
   },
 
   readyCount(): number {
-    return Object.keys(frames).length;
+    return 0;
   },
 };

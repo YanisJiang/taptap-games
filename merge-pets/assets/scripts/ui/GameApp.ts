@@ -50,7 +50,7 @@ import {
 import type { Cell, LevelDef, PetLevel } from '../core/Types';
 import { GameConfig } from '../config/GameConfig';
 import { FeedbackJuice } from './FeedbackJuice';
-import { drawCellBase, drawCellPet } from './PetDraw';
+import { UI_PALETTE, drawCellBase, drawCellPet, drawPetGlyph } from './PetDraw';
 
 const { ccclass } = _decorator;
 
@@ -190,27 +190,27 @@ export class GameApp extends Component {
       0,
       230,
       20,
-      new Color(255, 200, 120),
+      UI_PALETTE.candy,
     );
     this.makeLabel(
       daily.cleared ? `${meta.title} · 已通` : `${meta.title}`,
       0,
       185,
       22,
-      new Color(200, 220, 255),
+      UI_PALETTE.accent,
     );
-    this.makeLabel(meta.blurb, 0, 150, 18, new Color(255, 190, 140));
-    this.makeButton('开始', 0, 50, () => this.openSelect(), new Color(50, 140, 220), 240, 64);
+    this.makeLabel(meta.blurb, 0, 150, 18, new Color(180, 200, 220));
+    this.makeButton('开始', 0, 50, () => this.openSelect(), UI_PALETTE.primary, 240, 64);
     this.makeButton(
       daily.cleared ? '再打今日挑战' : '每日挑战',
       0,
       -30,
       () => this.startDailyChallenge(),
-      new Color(200, 120, 50),
+      UI_PALETTE.daily,
       240,
       64,
     );
-    this.makeButton('图鉴', 0, -110, () => this.showAlbum(), new Color(140, 90, 180), 240, 64);
+    this.makeButton('图鉴', 0, -110, () => this.showAlbum(), UI_PALETTE.album, 240, 64);
     if (GameConfig.DEV_CHEATS) {
       const through = GameConfig.DEV_UNLOCK_THROUGH;
       this.makeButton(
@@ -261,49 +261,61 @@ export class GameApp extends Component {
       22,
       new Color(255, 200, 120),
     );
-    this.makeButton('返回', 0, 450, () => this.showMenu(), new Color(80, 90, 110), 200, 56);
+    this.makeButton('返回', 0, 450, () => this.showMenu(), UI_PALETTE.muted, 200, 56);
     const cols = 4;
-    const cellW = 140;
-    const cellH = 100;
-    const gapX = 12;
-    const gapY = 14;
+    const cellW = 148;
+    const cellH = 128;
+    const gapX = 14;
+    const gapY = 16;
     const startX = -((cols - 1) * (cellW + gapX)) / 2;
-    const startY = 340;
+    const startY = 320;
     for (let lv = 1; lv <= 8; lv++) {
       const col = (lv - 1) % cols;
       const row = Math.floor((lv - 1) / cols);
       const x = startX + col * (cellW + gapX);
       const y = startY - row * (cellH + gapY);
       const unlocked = isAlbumUnlocked(lv as PetLevel);
+      // 空文案底板：避免 Lv 大字与几何图标抢中心
       this.makeButton(
-        unlocked ? `Lv${lv}` : `Lv${lv}?`,
+        '',
         x,
         y,
         () => undefined,
-        unlocked ? new Color(60, 140, 100) : new Color(70, 74, 86),
+        unlocked ? new Color(40, 52, 72) : new Color(48, 52, 62),
         cellW,
         cellH,
       );
-      const frame = unlocked ? PetAssets.get(lv as PetLevel) : null;
-      if (frame) {
-        const icon = new Node(`album_pet_${lv}`);
-        icon.layer = this.root.layer;
-        const iui = icon.addComponent(UITransform);
-        iui.setContentSize(64, 64);
-        passThroughHit(iui);
-        const spr = icon.addComponent(Sprite);
-        spr.sizeMode = Sprite.SizeMode.CUSTOM;
-        spr.spriteFrame = frame;
-        icon.setPosition(x, y + 18, 0);
-        this.root.addChild(icon);
+      const icon = new Node(`album_pet_${lv}`);
+      icon.layer = this.root.layer;
+      const iui = icon.addComponent(UITransform);
+      iui.setContentSize(80, 80);
+      passThroughHit(iui);
+      const gfx = icon.addComponent(Graphics);
+      if (unlocked) {
+        drawPetGlyph(gfx, 56, lv as PetLevel);
+      } else {
+        gfx.strokeColor = new Color(120, 130, 150, 160);
+        gfx.lineWidth = 2;
+        gfx.circle(0, 0, 20);
+        gfx.stroke();
       }
+      icon.setPosition(x, y + 18, 0);
+      this.root.addChild(icon);
+      this.makeLabel(
+        unlocked ? `Lv${lv}` : '?',
+        x,
+        y - 42,
+        20,
+        unlocked ? new Color(220, 230, 245) : new Color(140, 150, 170),
+      );
     }
+    const actionY = 40;
     const miss = listMissingAlbum();
     if (miss.length) {
       this.makeButton(
         `花糖解锁(${GameConfig.ALBUM_UNLOCK_COST})`,
-        -150,
-        -80,
+        -130,
+        actionY,
         () => {
           const r = unlockAlbumWithCandy();
           if (!r.ok) {
@@ -317,26 +329,26 @@ export class GameApp extends Component {
           this.toast(`收录 Lv${r.level}（剩${getCandy()}）`, new Color(120, 255, 160));
           this.showAlbum();
         },
-        new Color(160, 90, 160),
-        200,
+        UI_PALETTE.album,
+        220,
         56,
       );
       this.makeButton(
         '广告解锁一只',
-        150,
-        -80,
+        130,
+        actionY,
         () => {
           void this.onAlbumAdUnlock();
         },
         new Color(180, 100, 40),
-        200,
+        220,
         56,
       );
     } else if (!isAlbumCompleteClaimed()) {
       this.makeButton(
         `领取集齐奖励(+${GameConfig.ALBUM_COMPLETE_BONUS})`,
         0,
-        -80,
+        actionY,
         () => {
           const r = claimAlbumCompleteBonus();
           if (!r.ok) {
@@ -351,7 +363,7 @@ export class GameApp extends Component {
         56,
       );
     } else {
-      this.makeLabel('图鉴已集齐，奖励已领', 0, -80, 22, new Color(160, 220, 160));
+      this.makeLabel('图鉴已集齐，奖励已领', 0, actionY, 22, new Color(160, 220, 160));
     }
   }
 
@@ -390,7 +402,7 @@ export class GameApp extends Component {
     this.makeLabel('选关', 0, 560, 40, Color.WHITE);
     this.makeLabel(`糖果 ${getCandy()}  ·  连胜 ${getWinStreak()}`, 0, 510, 22, new Color(255, 200, 120));
     this.makeLabel(`第 ${page + 1}/${maxPage + 1} 页`, 0, 470, 20, new Color(180, 190, 210));
-    this.makeButton('返回', -200, 420, () => this.showMenu(), new Color(80, 90, 110), 160, 52);
+    this.makeButton('返回', -200, 420, () => this.showMenu(), UI_PALETTE.muted, 160, 52);
     this.makeButton(
       '上一页',
       0,
@@ -454,7 +466,7 @@ export class GameApp extends Component {
             this.startBattle(id);
           }
         },
-        locked ? new Color(70, 74, 86) : boss ? new Color(160, 80, 60) : new Color(55, 130, 210),
+        locked ? UI_PALETTE.muted : boss ? new Color(170, 75, 70) : UI_PALETTE.primary,
         cellW,
         cellH,
       );
@@ -483,7 +495,7 @@ export class GameApp extends Component {
         breakWinStreak();
         this.showSelect();
       },
-      new Color(50, 140, 220),
+      UI_PALETTE.primary,
       140,
       56,
     );
@@ -1172,7 +1184,7 @@ export class GameApp extends Component {
     x: number,
     y: number,
     onClick: () => void,
-    bg: Color = new Color(50, 140, 220),
+    bg: Color = UI_PALETTE.primary,
     width = 220,
     height = 60,
   ) {

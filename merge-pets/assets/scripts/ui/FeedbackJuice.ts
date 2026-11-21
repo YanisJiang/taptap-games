@@ -10,6 +10,7 @@ import {
   tween,
 } from 'cc';
 import { AudioBus } from '../core/AudioBus';
+import { BODY as ALBUM_TINT } from './PetDraw';
 
 export type MergeJuiceInput = {
   cellNode: Node;
@@ -43,18 +44,6 @@ export type CandyGainInput = {
 export type AlbumUnlockInput = {
   level: number;
   delaySec?: number;
-};
-
-/** 图鉴短卡用的等级色（与 PetDraw BODY 对齐） */
-const ALBUM_TINT: Record<number, Color> = {
-  1: new Color(120, 210, 130),
-  2: new Color(90, 180, 245),
-  3: new Color(255, 210, 70),
-  4: new Color(255, 145, 95),
-  5: new Color(200, 130, 255),
-  6: new Color(80, 230, 210),
-  7: new Color(250, 110, 160),
-  8: new Color(255, 220, 60),
 };
 
 /** 局内/结算轻量反馈层：挂在 GameRoot 下，clearRoot 时随子节点销毁 */
@@ -418,9 +407,12 @@ export const FeedbackJuice = {
       gfx.fillColor = tint;
       gfx.circle(-110, 0, 36);
       gfx.fill();
-      gfx.fillColor = new Color(40, 40, 50);
-      gfx.circle(-122, 8, 5);
-      gfx.circle(-98, 8, 5);
+      gfx.strokeColor = new Color(230, 240, 255, 200);
+      gfx.lineWidth = 2;
+      gfx.circle(-110, 0, 36);
+      gfx.stroke();
+      gfx.fillColor = new Color(28, 34, 48);
+      gfx.circle(-110, 0, 8);
       gfx.fill();
 
       const title = new Node('AlbumTitle');
