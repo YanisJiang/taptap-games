@@ -1,9 +1,11 @@
 import type { Cell, Goal, LevelDef, PetLevel } from './Types';
 import { GameConfig } from '../config/GameConfig';
 
-export type MergeOk = { ok: true; newLevel: PetLevel };
-export type MergeFail = { ok: false; reason: string };
-export type MergeResult = MergeOk | MergeFail;
+export type MergeOk = { ok: true; kind: 'merge'; newLevel: PetLevel };
+export type MoveOk = { ok: true; kind: 'move' };
+export type PlayFail = { ok: false; reason: string };
+export type MergeResult = MergeOk | PlayFail;
+export type PlayResult = MergeOk | MoveOk | PlayFail;
 
 function cloneCell(c: Cell): Cell {
   if (c === null) return null;
@@ -111,6 +113,15 @@ export class Board {
     return true;
   }
 
+  /** 萌宠拖到相邻空格 */
+  canMove(r1: number, c1: number, r2: number, c2: number): boolean {
+    if (!this.inBounds(r1, c1) || !this.inBounds(r2, c2)) return false;
+    if (!this.isOrthoAdjacent(r1, c1, r2, c2)) return false;
+    const a = this.cells[r1][c1];
+    const b = this.cells[r2][c2];
+    return isPet(a) && b === null;
+  }
+
   tryMerge(r1: number, c1: number, r2: number, c2: number): MergeResult {
     if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
     if (!this.canMerge(r1, c1, r2, c2)) return { ok: false, reason: 'illegal' };
@@ -119,7 +130,24 @@ export class Board {
     this.cells[r1][c1] = null;
     this.cells[r2][c2] = { level: newLevel };
     this.movesLeft -= 1;
-    return { ok: true, newLevel };
+    return { ok: true, kind: 'merge', newLevel };
+  }
+
+  tryMove(r1: number, c1: number, r2: number, c2: number): PlayResult {
+    if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
+    if (!this.canMove(r1, c1, r2, c2)) return { ok: false, reason: 'illegal' };
+    this.cells[r2][c2] = cloneCell(this.cells[r1][c1]);
+    this.cells[r1][c1] = null;
+    this.movesLeft -= 1;
+    return { ok: true, kind: 'move' };
+  }
+
+  /** 合成优先，否则挪到空格；都非法则失败 */
+  tryPlay(r1: number, c1: number, r2: number, c2: number): PlayResult {
+    if (this.canMerge(r1, c1, r2, c2)) return this.tryMerge(r1, c1, r2, c2);
+    if (this.canMove(r1, c1, r2, c2)) return this.tryMove(r1, c1, r2, c2);
+    if (this.movesLeft <= 0) return { ok: false, reason: 'no_moves' };
+    return { ok: false, reason: 'illegal' };
   }
 
   private goalsMet(): boolean {
@@ -140,7 +168,7 @@ export class Board {
     return this.goalsMet();
   }
 
-  private hasAnyMerge(): boolean {
+  private forEachOrthoPair(fn: (r: number, c: number, r2: number, c2: number) => boolean): boolean {
     const n = GameConfig.BOARD_SIZE;
     const dirs = [
       [0, 1],
@@ -151,26 +179,25 @@ export class Board {
         for (const [dr, dc] of dirs) {
           const r2 = r + dr;
           const c2 = c + dc;
-          if (r2 < n && c2 < n && this.canMerge(r, c, r2, c2)) return true;
+          if (r2 < n && c2 < n && fn(r, c, r2, c2)) return true;
         }
       }
     }
     return false;
   }
 
-  private hasEmpty(): boolean {
-    for (const row of this.cells) {
-      for (const cell of row) {
-        if (cell === null) return true;
-      }
-    }
-    return false;
+  private hasAnyMerge(): boolean {
+    return this.forEachOrthoPair((r, c, r2, c2) => this.canMerge(r, c, r2, c2));
+  }
+
+  private hasAnyMove(): boolean {
+    return this.forEachOrthoPair((r, c, r2, c2) => this.canMove(r, c, r2, c2));
   }
 
   isLost(): boolean {
     if (this.isWon()) return false;
     if (this.movesLeft <= 0) return true;
-    if (!this.hasEmpty() && !this.hasAnyMerge()) return true;
+    if (!this.hasAnyMerge() && !this.hasAnyMove()) return true;
     return false;
   }
 

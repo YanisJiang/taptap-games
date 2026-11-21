@@ -90,6 +90,34 @@ describe('Board', () => {
     assert.equal(b2.isLost(), true);
   });
 
+  it('moves pet into adjacent empty and spends a move', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 2 };
+    const b = new Board(baseDef({ board, moves: 4 }));
+    const r = b.tryPlay(0, 0, 0, 1);
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(r.kind, 'move');
+    assert.equal(b.getCell(0, 0), null);
+    assert.deepEqual(b.getCell(0, 1), { level: 2 });
+    assert.equal(b.getMovesLeft(), 3);
+  });
+
+  it('can relocate then merge to win sparse layout', () => {
+    const board = emptyBoard();
+    board[0][0] = { level: 2 };
+    board[0][2] = { level: 2 };
+    const b = new Board(
+      baseDef({
+        board,
+        moves: 5,
+        goals: [{ type: 'reachLevel', level: 3, count: 1 }],
+      }),
+    );
+    assert.equal(b.tryPlay(0, 0, 0, 1).ok, true); // move into gap
+    assert.equal(b.tryPlay(0, 1, 0, 2).ok, true); // merge onto other 2
+    assert.equal(b.isWon(), true);
+  });
+
   it('applyRevive addMoves increases moves and respects max', () => {
     const board = emptyBoard();
     board[0][0] = { level: 1 };

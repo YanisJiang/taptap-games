@@ -126,7 +126,7 @@ export class GameApp extends Component {
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel('合萌宠', 0, 220, 56, Color.WHITE);
-    this.makeLabel('拖动相邻同阶合成', 0, 140, 24, new Color(200, 200, 200));
+    this.makeLabel('拖到空格移动，同阶合成', 0, 140, 24, new Color(200, 200, 200));
     this.makeButton('开始', 0, 40, () => this.showSelect(), new Color(50, 140, 220), 240, 72);
   }
 
@@ -328,7 +328,7 @@ export class GameApp extends Component {
       this.paintBoard();
       return;
     }
-    const result = this.board.tryMerge(from.r, from.c, target.r, target.c);
+    const result = this.board.tryPlay(from.r, from.c, target.r, target.c);
     this.paintBoard();
     if (!result.ok) return;
     this.refreshHud();
