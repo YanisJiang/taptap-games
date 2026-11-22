@@ -14,7 +14,3 @@
 |------|------|------|------|
 | 形合（原合萌宠） | `merge-pets/` | `docs/superpowers/` 等 | 已接 Tap / Dirichlet，维护中（Cocos 3.8.8） |
 | 一甩就碎 | `flick-smash/`（待建） | [`docs/flick-smash/`](./docs/flick-smash/) | 策划与执行 Plan 已定（R2）；待 Do 建空工程 |
-
-## 不在本仓库体系
-
-- **Pixel Meadow** 等其它桌面/试验项目：不纳入本仓索引与文档约定；不在此维护。
