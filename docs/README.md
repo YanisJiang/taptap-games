@@ -4,10 +4,18 @@
 
 | 路径 | 用途 |
 |------|------|
-| `docs/superpowers/specs/` | 产品/技术设计 Spec |
-| `docs/plans/` | 实现计划（拆分与任务顺序） |
+| `docs/<工程名>/` | 各游戏自己的策划 / 执行 Plan / 美术提示（与根目录工程文件夹同名） |
+| `docs/superpowers/specs/` | 跨项目或历史 Spec |
+| `docs/plans/` | 其它实现计划（新游戏优先放进 `docs/<工程名>/`） |
 
 业务游戏代码不放在本目录；每个上架游戏在仓库根下独立子文件夹。
+
+## 按工程
+
+| 工程 | 文档入口 |
+|------|------|
+| [flick-smash（一甩就碎）](./flick-smash/README.md) | 策划 / 执行 Plan / 生图提示 |
+| merge-pets（形合） | 见下方 Spec；代码在 `merge-pets/` |
 
 ## 已有 Spec
 
