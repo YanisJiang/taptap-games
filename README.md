@@ -5,12 +5,16 @@
 ## 约定
 
 - 新开即将上架的移动端小游戏：直接在本目录下建文件夹
-- 仍在桌面/网页试验阶段的项目：可继续放在 `D:\Workspace` 根目录
-- 确定做 Android / TapTap / 广告后再迁入或在此新建分支工程
+- 每个游戏的策划 / 执行 Plan / 生图提示：放在 `docs/<工程名>/`（与根目录工程文件夹同名）
+- 密钥、JKS、`ad-secrets`：只放本机目录，**禁止提交 git**
 
 ## 当前
 
-| 项目 | 位置 | 状态 |
-|------|------|------|
-| 合萌宠 | `merge-pets/` | Spec/Plan 已定，开发中（Cocos 3.8.8） |
-| Pixel Meadow | `D:\Workspace\pixel-meadow` | 桌面可分享版开发中（v1.5）；未迁入 |
+| 项目 | 位置 | 文档 | 状态 |
+|------|------|------|------|
+| 形合（原合萌宠） | `merge-pets/` | `docs/superpowers/` 等 | 已接 Tap / Dirichlet，维护中（Cocos 3.8.8） |
+| 一甩就碎 | `flick-smash/`（待建） | [`docs/flick-smash/`](./docs/flick-smash/) | 策划与执行 Plan 已定（R2）；待 Do 建空工程 |
+
+## 不在本仓库体系
+
+- **Pixel Meadow** 等其它桌面/试验项目：不纳入本仓索引与文档约定；不在此维护。
