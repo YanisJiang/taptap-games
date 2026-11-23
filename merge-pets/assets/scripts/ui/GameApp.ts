@@ -29,6 +29,7 @@ import {
   hasAdPermGateDone,
   hasPrivacyConsent,
   IAdGate,
+  isTapPlayEnvironment,
   setAdPermGateDone,
   setPrivacyConsent,
 } from '../core/AdGate';
@@ -193,6 +194,13 @@ export class GameApp extends Component {
       this.bootAfterAuth();
       return;
     }
+    // TapPlay：沙箱内系统权限弹窗不可用，硬门会卡在「正在申请权限…」
+    if (isTapPlayEnvironment()) {
+      console.log('[GameApp] skip ad perm gate (TapPlay)');
+      setAdPermGateDone(true);
+      this.bootAfterAuth();
+      return;
+    }
     this.screen = 'menu';
     this.clearRoot();
     this.makeLabel(GameConfig.APP_DISPLAY_NAME, 0, 300, 40, Color.WHITE);
@@ -227,8 +235,18 @@ export class GameApp extends Component {
   }
 
   private requestAdPermsAndContinue() {
+    if (isTapPlayEnvironment()) {
+      console.log('[GameApp] requestAdPerms skip (TapPlay)');
+      setAdPermGateDone(true);
+      this.bootAfterAuth();
+      return;
+    }
     this.toast('正在申请权限…', new Color(200, 220, 255));
-    this.adGate.warmUp((ok) => {
+    let settled = false;
+    const finish = (ok: boolean, reason: string) => {
+      if (settled) return;
+      settled = true;
+      console.log('[GameApp] ad perm gate finish', ok, reason);
       if (!ok) {
         this.toast('需允许权限才能进入游戏', new Color(255, 180, 120));
         this.bootAdPermGate();
@@ -236,7 +254,10 @@ export class GameApp extends Component {
       }
       setAdPermGateDone(true);
       this.bootAfterAuth();
-    });
+    };
+    // 总保险：检测漏网 / JS 回调丢失时，约 12s 仍放行，避免永久卡在 toast
+    setTimeout(() => finish(true, 'overall-soft-timeout'), 12000);
+    this.adGate.warmUp((ok) => finish(!!ok, ok ? 'warmUp-ok' : 'warmUp-fail'));
   }
 
   private exitApp() {

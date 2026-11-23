@@ -64,6 +64,7 @@
 ```text
 隐私+广告同意（不同意并退出）
   → 广告权限门（同意并申请；系统拒绝则留在门页）
+       ※ TapPlay/沙箱：跳过硬门（见下「TapPlay 权限门卡死」）
   → Tap 实名（未通过不进主菜单）
   → 健康忠告 + 8+ 图
   → 主菜单（Banner 等）
@@ -71,10 +72,24 @@
 
 玩法内：激励发奖；插屏按 `INTERSTITIAL_SKIP_FIRST_LEVELS` + `INTERSTITIAL_COOLDOWN_SEC`；Banner 在主界面/对局底栏，其它页藏。
 
+## TapPlay 权限门卡死（形合 2026-11-23 / 1.3.7+）
+
+| 项 | 内容 |
+|---|---|
+| 现象 | TapPlay「开始游戏」点「同意并申请」后一直「正在申请权限…」 |
+| 根因 | 硬等电话状态+粗定位；沙箱弹窗不可用；`warmUp` 先 `ensureInit`/`load` 时可能永不回调 |
+| 修复 | `TapAdBridge.isTapPlayEnv` 跳过 probe；`AdGate.warmUp` 先权限后 init、超时 soft pass；`GameApp` 约 12s 总超时放行 |
+| 关键文件 | `TapAdBridge.java`、`AdGate.ts`、`GameApp.ts` |
+| 验收 | TapPlay 能进主菜单；普通安装包拒绝权限仍应留在门页（显式 denied） |
+| 上架 | 修复后必须**重传商店 APK**；adb 装机不影响沙箱内旧包 |
+
+禁区：不要为了 TapPlay 在玩法层开永久广告后门；密钥/keystore 不进 git。
+
 ## 排障顺序
 
 1. 包名 / mediaId / spaceId / mediaKey 是否同一媒体、测试状态  
 2. Tap MD5 是否无冒号且与当前 keystore 一致  
 3. AAR 是否在 `libs/`  
 4. 隐私是否已同意、权限是否 ok  
-5. 再查桥日志 / 游戏内 toast（禁止用 Fake 静默成功掩盖失败）
+5. **TapPlay 卡在权限 toast** → 先对上节「TapPlay 权限门卡死」，确认商店包版本 ≥ 含修复的 versionCode  
+6. 再查桥日志 / 游戏内 toast（禁止用 Fake 静默成功掩盖失败）

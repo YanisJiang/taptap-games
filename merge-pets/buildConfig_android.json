@@ -13,7 +13,7 @@
   "taskName": "android",
   "packages": {
     "android": {
-      "packageName": "com.taptapgames.mergepets",
+      "packageName": "com.yanisjiang.mergepets",
       "resizeableActivity": true,
       "maxAspectRatio": "2.4",
       "orientation": {

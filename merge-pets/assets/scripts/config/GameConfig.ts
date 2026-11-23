@@ -57,7 +57,7 @@ export const GameConfig = {
   ENDLESS_BURST_SCORE: 80,
 
   /** Android 包名占位 */
-  ANDROID_PACKAGE: 'com.taptapgames.mergepets',
+  ANDROID_PACKAGE: 'com.yanisjiang.mergepets',
 
   /** 手机竖屏设计分辨率 */
   DESIGN_WIDTH: 720,

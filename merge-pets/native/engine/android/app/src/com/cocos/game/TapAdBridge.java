@@ -3,10 +3,12 @@ package com.cocos.game;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
@@ -63,6 +65,141 @@ public final class TapAdBridge {
                 && hasRuntimePerm(ctx, Manifest.permission.ACCESS_COARSE_LOCATION);
     }
 
+    /**
+     * TapPlay / 沙箱启发式检测。返回 "1" | "0"。
+     * 沙箱内系统权限弹窗常不可用，启动硬权限门须跳过。
+     */
+    public static String isTapPlayEnv() {
+        Activity act = activity();
+        if (act == null) {
+            return "0";
+        }
+        try {
+            return looksLikeTapPlay(act) ? "1" : "0";
+        } catch (Throwable t) {
+            Log.w(TAG, "isTapPlayEnv", t);
+            return "0";
+        }
+    }
+
+    private static boolean pathLooksTapPlay(String path) {
+        if (path == null || path.isEmpty()) return false;
+        String low = path.toLowerCase();
+        // 普通安装路径多为 /data/app/.../com.yanisjiang.mergepets-...；沙箱常带 taptap/virtual/sandbox
+        return low.contains("tapplay")
+                || low.contains("tap_play")
+                || low.contains("tapsandbox")
+                || low.contains("tap_sandbox")
+                || low.contains("/sandbox/")
+                || low.contains("/virtual/")
+                || low.contains("cloudgame")
+                || low.contains("cloud_game")
+                || low.contains("taptap")
+                || low.contains("com.taptap");
+    }
+
+    private static boolean looksLikeTapPlay(Context ctx) {
+        ApplicationInfo ai = ctx.getApplicationInfo();
+        String filesPath = null;
+        String codePath = null;
+        try {
+            filesPath = ctx.getFilesDir() != null ? ctx.getFilesDir().getAbsolutePath() : null;
+        } catch (Throwable ignore) {
+            /* ignore */
+        }
+        try {
+            codePath = ctx.getPackageCodePath();
+        } catch (Throwable ignore) {
+            /* ignore */
+        }
+        if (pathLooksTapPlay(ai.sourceDir)
+                || pathLooksTapPlay(ai.publicSourceDir)
+                || pathLooksTapPlay(ai.dataDir)
+                || pathLooksTapPlay(ai.nativeLibraryDir)
+                || pathLooksTapPlay(filesPath)
+                || pathLooksTapPlay(codePath)) {
+            Log.i(TAG, "isTapPlayEnv=1 via path src=" + ai.sourceDir
+                    + " data=" + ai.dataDir + " files=" + filesPath);
+            return true;
+        }
+        try {
+            String cl = String.valueOf(TapAdBridge.class.getClassLoader());
+            if (pathLooksTapPlay(cl)) {
+                Log.i(TAG, "isTapPlayEnv=1 via classloader");
+                return true;
+            }
+        } catch (Throwable ignore) {
+            /* ignore */
+        }
+        String[] probeClasses = new String[] {
+                "com.taptap.sandbox.SandboxApplication",
+                "com.taptap.android.sandbox.SandBox",
+                "com.tapsdk.tapplay.TapPlaySdk",
+                "com.taptap.game.cloud.TapPlay",
+                "com.taptap.sandbox.core.Sandbox",
+                "com.taptap.tapplay.TapPlay",
+                "com.taptap.android.tapplay.TapPlayManager",
+        };
+        for (String name : probeClasses) {
+            try {
+                Class.forName(name);
+                Log.i(TAG, "isTapPlayEnv=1 via class " + name);
+                return true;
+            } catch (Throwable ignore) {
+                /* next */
+            }
+        }
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            String[] pkgs = pm.getPackagesForUid(Process.myUid());
+            if (pkgs != null) {
+                for (String p : pkgs) {
+                    if (p == null) continue;
+                    String low = p.toLowerCase();
+                    if (low.contains("taptap") || low.contains("tapplay")) {
+                        Log.i(TAG, "isTapPlayEnv=1 via uid pkg " + p);
+                        return true;
+                    }
+                }
+            }
+            // 注意：商店正常下载的 installer 也可能是 taptap，不能单凭 installer 判定 TapPlay
+        } catch (Throwable ignore) {
+            /* ignore */
+        }
+        try {
+            String proc = currentProcessName();
+            if (proc != null) {
+                String low = proc.toLowerCase();
+                if ((low.contains("taptap") || low.contains("tapplay"))
+                        && !low.equals(ctx.getPackageName().toLowerCase())) {
+                    Log.i(TAG, "isTapPlayEnv=1 via process " + proc);
+                    return true;
+                }
+            }
+        } catch (Throwable ignore) {
+            /* ignore */
+        }
+        Log.i(TAG, "isTapPlayEnv=0 src=" + ai.sourceDir + " data=" + ai.dataDir
+                + " files=" + filesPath);
+        return false;
+    }
+
+    /** API 28+ Application.getProcessName；低版本反射。 */
+    private static String currentProcessName() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return android.app.Application.getProcessName();
+        }
+        try {
+            Method m = Class.forName("android.app.ActivityThread")
+                    .getDeclaredMethod("currentProcessName");
+            m.setAccessible(true);
+            Object n = m.invoke(null);
+            return n != null ? String.valueOf(n) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 触发 SDK 权限申请 + 读安装列表（OEM 应用列表弹窗） */
     private static void requestAdPermsOnUi(Activity act) {
         try {
@@ -95,6 +232,11 @@ public final class TapAdBridge {
             sPermStatus = "no_activity";
             return "no_activity";
         }
+        // TapPlay：不弹系统权限 / 不扫安装列表，避免卡死
+        if (looksLikeTapPlay(act)) {
+            sPermStatus = "ok";
+            return "ok";
+        }
         if (adRuntimePermsOk(act)) {
             sPermStatus = "ok";
             return "ok";
@@ -112,21 +254,22 @@ public final class TapAdBridge {
         return "pending";
     }
 
-    /** ok | denied | pending | no_activity */
+    /** ok | denied | pending | timeout | no_activity */
     public static String pollAdPermissions() {
         Activity act = activity();
         if (act == null) {
             sPermStatus = "no_activity";
             return "no_activity";
         }
-        if (adRuntimePermsOk(act)) {
+        if (looksLikeTapPlay(act) || adRuntimePermsOk(act)) {
             sPermStatus = "ok";
             return "ok";
         }
         if ("pending".equals(sPermStatus)) {
             if (System.currentTimeMillis() - sPermProbeAtMs > PERM_PENDING_MAX_MS) {
-                sPermStatus = "denied";
-                return "denied";
+                // 与「用户点拒绝」区分：挂满超时多半是沙箱弹不出框（检测漏网保险）
+                sPermStatus = "timeout";
+                return "timeout";
             }
             return "pending";
         }

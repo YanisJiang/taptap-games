@@ -123,10 +123,24 @@ export class NativeAdGate implements IAdGate {
       done(false);
       return;
     }
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      done(ok);
+    };
+    // resources.load 在沙箱偶发不回调 → 必须有总超时，否则会卡死「正在申请权限…」
+    setTimeout(() => {
+      if (!settled) {
+        setAdError('广告初始化超时(load)');
+        finish(false);
+      }
+    }, INIT_POLL_MAX_MS + 3000);
     loadMediaKey((key) => {
+      if (settled) return;
       if (!key) {
         setAdError('缺少 mediaKey（ad-secrets）');
-        done(false);
+        finish(false);
         return;
       }
       const start = callBridge(
@@ -139,34 +153,35 @@ export class NativeAdGate implements IAdGate {
       console.log('[AdGate] initSdk =>', start);
       if (start === 'ok') {
         this.ready = true;
-        done(true);
+        finish(true);
         return;
       }
       if (start === 'no_sdk' || start === 'no_activity' || start === 'failed' || start === 'unsupported') {
         const detail = callBridge('lastError', '()Ljava/lang/String;');
         setAdError(`广告初始化失败:${start}${detail ? ` (${detail})` : ''}`);
-        done(false);
+        finish(false);
         return;
       }
       // pending / started → 轮询
       const t0 = Date.now();
       const tick = () => {
+        if (settled) return;
         const st = callBridge('pollInit', '()Ljava/lang/String;');
         console.log('[AdGate] pollInit =>', st);
         if (st === 'ok') {
           this.ready = true;
-          done(true);
+          finish(true);
           return;
         }
         if (st === 'failed' || st === 'no_sdk' || st === 'no_activity') {
           const detail = callBridge('lastError', '()Ljava/lang/String;');
           setAdError(`广告初始化失败:${st}${detail ? ` (${detail})` : ''}`);
-          done(false);
+          finish(false);
           return;
         }
         if (Date.now() - t0 > INIT_POLL_MAX_MS) {
           setAdError('广告初始化超时');
-          done(false);
+          finish(false);
           return;
         }
         setTimeout(tick, INIT_POLL_MS);
@@ -293,44 +308,65 @@ export class NativeAdGate implements IAdGate {
       done?.(false);
       return;
     }
-    this.ensureInit((ok) => {
-      if (!ok) {
-        console.log('[AdGate] warmUp init failed', lastAdError || '');
-        done?.(false);
+    // TapPlay：不卡权限；广告 init 尽力而为，不挡进游戏
+    if (isTapPlayEnvironment()) {
+      console.log('[AdGate] warmUp skip perms (TapPlay)');
+      done?.(true);
+      this.ensureInit(() => {});
+      return;
+    }
+    // 权限门：先 probe，不先 ensureInit（避免 SDK/密钥加载挂死「正在申请权限…」）
+    const finish = (ok: boolean) => {
+      done?.(ok);
+      if (ok) this.ensureInit(() => {});
+    };
+    const start = callBridge('probeAdPermissions', '()Ljava/lang/String;');
+    console.log('[AdGate] probeAdPermissions =>', start);
+    if (start === 'ok') {
+      finish(true);
+      return;
+    }
+    if (start === 'no_activity' || start === 'denied' || start === 'failed') {
+      if (isTapPlayEnvironment()) {
+        console.log('[AdGate] probe fail → TapPlay soft pass', start);
+        finish(true);
         return;
       }
-      const start = callBridge('probeAdPermissions', '()Ljava/lang/String;');
-      console.log('[AdGate] probeAdPermissions =>', start);
-      if (start === 'ok') {
-        done?.(true);
+      finish(false);
+      return;
+    }
+    const t0 = Date.now();
+    const tick = () => {
+      const st = callBridge('pollAdPermissions', '()Ljava/lang/String;');
+      if (st === 'ok') {
+        console.log('[AdGate] pollAdPermissions => ok');
+        finish(true);
         return;
       }
-      if (start === 'no_activity' || start === 'denied' || start === 'failed') {
-        done?.(false);
+      if (st === 'timeout') {
+        // 挂满超时：多半沙箱弹不出框（检测漏网保险）
+        console.log('[AdGate] pollAdPermissions timeout soft pass');
+        finish(true);
         return;
       }
-      const t0 = Date.now();
-      const tick = () => {
-        const st = callBridge('pollAdPermissions', '()Ljava/lang/String;');
-        if (st === 'ok') {
-          console.log('[AdGate] pollAdPermissions => ok');
-          done?.(true);
+      if (st === 'denied' || st === 'no_activity') {
+        if (isTapPlayEnvironment()) {
+          console.log('[AdGate] poll denied → TapPlay soft pass', st);
+          finish(true);
           return;
         }
-        if (st === 'denied' || st === 'no_activity') {
-          console.log('[AdGate] pollAdPermissions =>', st);
-          done?.(false);
-          return;
-        }
-        if (Date.now() - t0 > PERM_POLL_MAX_MS) {
-          console.log('[AdGate] pollAdPermissions timeout');
-          done?.(false);
-          return;
-        }
-        setTimeout(tick, PERM_POLL_MS);
-      };
+        console.log('[AdGate] pollAdPermissions =>', st);
+        finish(false);
+        return;
+      }
+      if (Date.now() - t0 > PERM_POLL_MAX_MS) {
+        console.log('[AdGate] pollAdPermissions TS timeout soft pass');
+        finish(true);
+        return;
+      }
       setTimeout(tick, PERM_POLL_MS);
-    });
+    };
+    setTimeout(tick, PERM_POLL_MS);
   }
 }
 
@@ -355,6 +391,16 @@ export function setPrivacyConsent(ok: boolean): void {
     else sys.localStorage.removeItem(PRIVACY_KEY);
   } catch {
     /* ignore */
+  }
+}
+
+/** TapPlay / 沙箱：系统权限门不可用，启动链应跳过硬等。 */
+export function isTapPlayEnvironment(): boolean {
+  if (!sys.isNative || sys.os !== sys.OS.ANDROID) return false;
+  try {
+    return callBridge('isTapPlayEnv', '()Ljava/lang/String;') === '1';
+  } catch {
+    return false;
   }
 }
 

@@ -24,6 +24,7 @@ description: >-
 - **广告**：Dirichlet **标准 SDK**（非聚合）；经 `IAdGate` / `TapAdBridge`
 - **密钥**：`merge-pets/assets/resources/config/ad-secrets.json`（gitignore；样例 `ad-secrets.example.json`）
 - **不做**：主玩法/关卡；不把密钥提交；不猜广告位 ID
+- **TapPlay**：形合已踩坑——开局广告权限硬门会在沙箱卡死；细则与修复对照见 [reference-merge-pets.md](reference-merge-pets.md)「TapPlay 权限门卡死」
 
 ## 新项目最快路径
 
