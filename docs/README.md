@@ -28,4 +28,4 @@
 
 数独点子 → 四动词 → 起卦/两界等讨论材料已迁出本仓，见本机目录：
 
-`D:\Workspace\点子与讨论\`（不纳入 git；含 `archives/` 与 `conversations/`）
+`D:\Workspace\ideas-discussions\`（GitHub：`YanisJiang/ideas-discussions`；含 `archives/` 与 `conversations/`）
