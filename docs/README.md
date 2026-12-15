@@ -23,3 +23,10 @@
 |------|------|
 | [合萌宠设计](./superpowers/specs/2026-11-21-merge-pets-design.md) | TapTap Android 短关卡合成；Cocos；激励+关尾插屏 |
 | [合萌宠实现计划](./superpowers/plans/2026-11-21-merge-pets.md) | Task 1～7：工程→Board→关卡→存档广告门面→UI→APK→美术 |
+
+## 探索归档（未立项）
+
+| 文档 | 说明 |
+|------|------|
+| [数独×战斗讨论归档](./plans/数独战斗策略游戏-讨论归档-2026-03-16.md) | 头脑风暴全过程；E 线搁置；拆纯数独 / 低分心产粮两路 |
+| [数独×战斗竞品体验](./plans/数独战斗策略游戏竞品体验.txt) | Cats / Tower Swap 等手记 |
